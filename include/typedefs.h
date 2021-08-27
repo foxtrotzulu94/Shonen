@@ -1,0 +1,35 @@
+#pragma once
+
+#ifndef __cpp_lib_concepts
+#define __cpp_lib_concepts
+#endif
+
+#include <span>
+#include <concepts>
+
+using std::span;
+
+// A single byte
+using std::byte;
+static_assert(sizeof(byte) == 1);
+
+// Meant to represent 2 bytes
+typedef unsigned short halfword;
+static_assert(sizeof(halfword) == 2);
+
+// 64-bit unsigned integer
+typedef unsigned long long uint64;
+static_assert(sizeof(uint64) == 8);
+
+template<typename T>
+concept Tickable = requires(T a, uint64 cycle) {
+    { a.Tick(cycle) } -> std::same_as<uint64>;
+};
+
+// Compile-time constant for checking debug builds
+constexpr bool IS_DEBUG
+#ifdef NDEBUG
+    = false;
+#else
+    = true;
+#endif
