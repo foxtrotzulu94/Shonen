@@ -1,75 +1,54 @@
-#include <SDL2/SDL.h>
-#include <cstdlib>
 #include <iostream>
+#include <cstddef>
 
-int main()
+#include "GameBoy.h"
+
+using namespace std;
+
+struct t1
 {
-    using std::cerr;
-    using std::endl;
+    uint64 Tick(uint64 cycle){
+        cout << cycle << ": T1 called" << endl;
+        return cycle + 1;
+    }
+};
 
-    if (SDL_Init(SDL_INIT_EVERYTHING) != 0) {
-        cerr << "SDL_Init Error: " << SDL_GetError() << endl;
-        return EXIT_FAILURE;
+struct t2
+{
+    uint64 Tick(uint64 cycle){
+        cout << cycle << ": T2 called" << endl;
+        return cycle + 2;
+    }
+};
+
+struct t3
+{
+    uint64 Tick(uint64 cycle){
+        cout << cycle << ": T3 called" << endl;
+        return cycle + 3;
+    }
+};
+
+
+int main(){
+    Timer clock;
+    t1 a; t2 b; t3 c;
+    clock.RegisterComponent(a);
+    clock.RegisterComponent(b);
+    clock.RegisterComponent(c);
+
+    for (size_t i = 0; i <= 9; i++)
+    {
+        clock.Update();
     }
 
-    SDL_Window* win = SDL_CreateWindow("Hello World!", 100, 100, 620, 387, SDL_WINDOW_SHOWN);
-    if (win == nullptr) {
-        cerr << "SDL_CreateWindow Error: " << SDL_GetError() << endl;
-        return EXIT_FAILURE;
-    }
-
-    SDL_Renderer* ren
-        = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    if (ren == nullptr) {
-        cerr << "SDL_CreateRenderer Error" << SDL_GetError() << endl;
-		if (win != nullptr) {
-			SDL_DestroyWindow(win);
-		}
-		SDL_Quit();
-        return EXIT_FAILURE;
-    }
-
-    SDL_Surface* bmp = SDL_LoadBMP("grumpy-cat.bmp");
-    if (bmp == nullptr) {
-        cerr << "SDL_LoadBMP Error: " << SDL_GetError() << endl;
-		if (ren != nullptr) {
-			SDL_DestroyRenderer(ren);
-		}
-		if (win != nullptr) {
-			SDL_DestroyWindow(win);
-		}
-		SDL_Quit();
-        return EXIT_FAILURE;
-    }
-
-    SDL_Texture* tex = SDL_CreateTextureFromSurface(ren, bmp);
-    if (tex == nullptr) {
-        cerr << "SDL_CreateTextureFromSurface Error: " << SDL_GetError() << endl;
-		if (bmp != nullptr) {
-			SDL_FreeSurface(bmp);
-		}
-		if (ren != nullptr) {
-			SDL_DestroyRenderer(ren);
-		}
-		if (win != nullptr) {
-			SDL_DestroyWindow(win);
-		}
-		SDL_Quit();
-        return EXIT_FAILURE;
-    }
-    SDL_FreeSurface(bmp);
-
-    for (int i = 0; i < 20; i++) {
-        SDL_RenderClear(ren);
-        SDL_RenderCopy(ren, tex, nullptr, nullptr);
-        SDL_RenderPresent(ren);
-        SDL_Delay(100);
-    }
-
-    SDL_DestroyTexture(tex);
-    SDL_DestroyRenderer(ren);
-    SDL_DestroyWindow(win);
-    SDL_Quit();
-
-    return EXIT_SUCCESS;
+    cout << "Done" << endl;
 }
+
+// int main(int argc, char** argv) {
+//     // TODO: arg parse library?
+
+//     GameBoy gb;
+//     std::cout << "Shonen" << std::endl;
+//     return 0;
+// }
