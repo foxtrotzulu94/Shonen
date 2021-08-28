@@ -1,8 +1,9 @@
+#include <functional>
 #include <iostream>
 #include <cstddef>
 #include <chrono>
 
-#include "GameBoy.h"
+#include "test_common.h"
 
 using namespace std;
 
@@ -53,12 +54,6 @@ struct Harness{
     }
 
 };
-
-void UpdateTimeStat(int64_t& min, int64_t& max, int64_t& avg, int64_t new_val, size_t iter){
-    min = std::min(min, new_val);
-    max = std::max(max, new_val);
-    avg += new_val;
-}
 
 tuple<int64_t, int64_t, int64_t> TestFunctional(Harness& h){
     using namespace std::chrono;
@@ -114,7 +109,7 @@ tuple<int64_t, int64_t, int64_t> TestCall(Simple& s){
     return make_tuple(min, avg / iters, max);
 }
 
-int main(){
+void function_test(){
     Harness test;
     Impl v;
     Simple z;

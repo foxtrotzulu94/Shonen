@@ -10,6 +10,5 @@ int main(int argc, char** argv) {
     // TODO: arg parse library?
 
     GameBoy gb;
-    std::cout << "Shonen" << std::endl;
     return 0;
 }

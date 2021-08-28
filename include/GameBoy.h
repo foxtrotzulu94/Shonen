@@ -21,12 +21,8 @@ class GameBoy{
 
     bool IsInitialized = false;
 
-    void Test(){
-        Clock.RegisterComponent(Cpu);
-    }
-
 public:
-    // GameBoy();
+    GameBoy();
     // ~GameBoy();
 
     // void RaiseInterrupt(int);

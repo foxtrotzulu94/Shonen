@@ -4,6 +4,7 @@
 
 #include "GameBoy.h"
 #include "tickable.h"
+#include "test_common.h"
 
 using namespace std;
 
@@ -33,11 +34,6 @@ struct t3
     }
 };
 
-void UpdateTimeStat(int64_t& min, int64_t& max, int64_t& avg, int64_t new_val, size_t iter){
-    min = std::min(min, new_val);
-    max = std::max(max, new_val);
-    avg += new_val;
-}
 
 tuple<int64_t, int64_t, int64_t> TemplateAndFunctionTest(){
     Timer clock;
@@ -166,7 +162,7 @@ tuple<int64_t, int64_t, int64_t> VTableTest(){
     return make_tuple(min, avg / iters, max);
 }
 
-int main(){
+void timer_test(){
     int64_t tf_min, tf_max, tf_avg;
     std::tie(tf_min, tf_avg, tf_max) = TemplateAndFunctionTest();
 
