@@ -57,7 +57,7 @@ class CPU {
     void Reset(Flag f){ Registers.F &= ~(byte)f; }
     bool Check(Flag f) { return (Registers.F & (byte)f) == (byte)f; }
 
-    class Memory& Bus;
+    class Memory* Bus;
 
     bool HasInterruptWaiting;
 
