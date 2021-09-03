@@ -10,7 +10,7 @@
 using std::span;
 
 // A single byte
-using std::byte;
+typedef unsigned char byte;
 static_assert(sizeof(byte) == 1);
 
 // Meant to represent 2 bytes
