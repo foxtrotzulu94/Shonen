@@ -2,13 +2,8 @@
 
 #include "cpu.h"
 
-static const std::array<CPU::Instruction,256> base;
-
-static const std::array<CPU::Instruction,256> cb_prefix;
-
 void CPU::NotifyInterrupt(){
-    // TODO
-    auto x = Instruction { "XYZ", byte{0x0}, byte{0x1}, nullptr };
+    // TODO:
 }
 
 uint64 CPU::Tick(uint64 cycle_time){
@@ -20,7 +15,6 @@ uint64 CPU::Tick(uint64 cycle_time){
     //  return
 
     // fetch instruction
-    // PC += instruction.size
     // auto next_cycles = instruction.execute(this, memory, current_address)
 
     // finish up by asking to be called again later
