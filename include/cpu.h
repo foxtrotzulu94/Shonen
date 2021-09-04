@@ -67,28 +67,73 @@ public: // TODO: temporary, remove to revert to private.
     static const std::array<InstructionAction,256> CbPrefixTable;
 
 public:
-    // Namespace for holding instruction implementations
+    // Primarily, namespace for holding instruction definitions and implementations
     struct Instruction {
+        // deleted ctor
         Instruction() = delete;
 
-        //
-        enum class OperandID : halfword{
-            B = 0,
-            C,
-            D,
-            E,
-            H,
-            L,
-            HL,
-            A,
-        };
-
+        // Enum to represent how an instruction affects a CPU status bit
         enum class Bit : unsigned char {
             Set, Reset, Calculate, Ignore
         };
 
+        // Struct to namespace and represent instruction operands
+        struct Operand {
+            Operand() = delete;
+
+            enum class Register : halfword{
+                B = 0,
+                C,
+                D,
+                E,
+                H,
+                L,
+                HL,
+                A,
+            };
+
+            enum class OperandID : halfword{
+                B = 0,
+                C,
+                D,
+                E,
+                H,
+                L,
+                HL,
+                A,
+            };
+
+            template <typename Op, Op TVal>
+            struct Accessor{
+                template <Op R = TVal>
+                short Get(CPU&) { return byte{0}; }
+
+                template <Op R = TVal>
+                void Set(CPU&, short) { return ; }
+            };
+
+            template <typename R>
+            static short Get(CPU&) { return byte{0}; }
+
+            template <OperandID R>
+            static short Get(CPU&, halfword address) { return byte{0}; }
+
+            template <OperandID R>
+            static short Get(CPU&) { return byte{0}; }
+
+            template <OperandID R, typename T>
+            static void Set(CPU&, T val) {  }
+        };
+
+        struct Operation{
+            const int SourceValue;
+            const int DestinationValue;
+            const int Result;
+        };
+
         template <Flag flag>
-        static bool IsFlagSetForResult(int result){ *((int*)0) = 1; return false; } // <- Specialized in implementation.
+        static bool inline IsFlagSetForResult(int result)
+        { *((int*)0) = 1; return false; } // <- Specialized in implementation.
 
         template <Flag flag>
         static void Calculate(CPU& cpu, int result){
@@ -98,7 +143,7 @@ public:
                 cpu.Reset(CPU::Flag::N);
         }
 
-        template <Flag flag,Bit x>
+        template <Flag flag, Bit x>
         static void SetStatus(CPU& cpu, int result){
             if constexpr (x == Bit::Calculate){
                 Calculate<flag>(cpu, result);
@@ -121,34 +166,15 @@ public:
             SetStatus<Flag::C, C>(cpu, result);
         }
 
-        struct Operand {
-            Operand() = delete;
-
-            template <OperandID R>
-            static short Get(CPU&, halfword address) { return byte{0}; }
-
-            template <OperandID R>
-            static short Get(CPU&) { return byte{0}; }
-
-            template <OperandID R, typename T>
-            static void Set(CPU&, T val) {  }
-        };
-
-        struct Operation{
-            const int SourceValue;
-            const int DestinationValue;
-            const int Result;
-        };
-
         // TODO: Finish example and test!
-        template <OperandID Dst, OperandID Src,
-                    typename ResultType,
+        template <Operand::OperandID Dst, Operand::OperandID Src,
+                    typename ResultType, byte size, byte cycles,
                     Bit Z, Bit N, Bit H, Bit C>
         static uint64 Add(CPU& cpu) {
             auto address = cpu.Registers.PC;
 
             // Increase the PC to point to next instruction
-            cpu.Registers.PC += 1;
+            cpu.Registers.PC += size;
 
             ResultType src = Operand::Get<Src>(cpu);
             ResultType dst = Operand::Get<Dst>(cpu);
@@ -159,7 +185,30 @@ public:
             // Evaluate side effects
             EvaluateSideffects<Z, N, H, C>(cpu, result);
 
-            return 0;
+            return cycles;
+        }
+
+        template <typename TDst, typename TSrc,
+            typename TResult, byte TSize, byte TCycles,
+            Bit Z, Bit N, Bit H, Bit C>
+        static uint64 TemplateAdd(CPU& cpu) {
+            auto address = cpu.Registers.PC;
+
+            // Increase the PC to point to next instruction
+            cpu.Registers.PC += TSize;
+
+            TDst dest_handle;
+            TSrc src_handle;
+            auto src = dest_handle.Get(cpu);
+            auto dst = src_handle.Get(cpu);
+
+            TResult result = src + dst;
+            dest_handle.Set(cpu, result);
+
+            // Evaluate side effects
+            EvaluateSideffects<Z, N, H, C>(cpu, result);
+
+            return TCycles;
         }
 
         static uint64 Add(CPU&);

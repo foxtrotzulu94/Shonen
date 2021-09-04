@@ -7,6 +7,8 @@
 using std::cout;
 using std::endl;
 
+using Register = CPU::Instruction::Operand::Register;
+
 void function_test();
 
 template<std::size_t I>
@@ -24,11 +26,28 @@ int main(int argc, char** argv) {
 
     using Flag = CPU::Flag;
     using StatusBit = CPU::Instruction::Bit;
-    using Operand = CPU::Instruction::OperandID;
-    CPU::Instruction::Add<Operand::A, Operand::H, byte,
+    using Operand = CPU::Instruction::Operand::OperandID;
+    CPU::Instruction::Add<Operand::A, Operand::H, byte, 1, 4,
         StatusBit::Calculate, StatusBit::Reset, StatusBit::Calculate, StatusBit::Calculate>(x);
 
-    InstructionAction some = CPU::Instruction::Add<Operand::A, Operand::H, byte,
+    InstructionAction some = CPU::Instruction::Add<Operand::A, Operand::H, byte, 1, 4,
+        StatusBit::Calculate, StatusBit::Reset, StatusBit::Calculate, StatusBit::Calculate>;
+
+    CPU::Instruction::Operand::Accessor<Register, Register::A> a;
+
+
+    x.Registers.A = 128;
+    auto thing = a.Get(x);
+    a.Set(x, 99);
+
+    CPU::Instruction::TemplateAdd< CPU::Instruction::Operand::Accessor<Register, Register::A>,
+        CPU::Instruction::Operand::Accessor<Register, Register::A>,
+        byte, 1, 4,
+        StatusBit::Calculate, StatusBit::Reset, StatusBit::Calculate, StatusBit::Calculate>(x);
+
+    InstructionAction templaty = CPU::Instruction::TemplateAdd< CPU::Instruction::Operand::Accessor<Register, Register::A>,
+        CPU::Instruction::Operand::Accessor<Register, Register::A>,
+        byte, 1, 4,
         StatusBit::Calculate, StatusBit::Reset, StatusBit::Calculate, StatusBit::Calculate>;
 
     return 0;
