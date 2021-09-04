@@ -16,6 +16,21 @@
         halfword x##y;\
     };\
 
+// Saves PC Address and updates it
+#define UPDATE_PC(X, bytes) \
+            auto address = X.Registers.PC; \
+            X.Registers.PC += bytes;
+
+// Creates an instance of the operand and fetches it
+#define UNBOX_OPERAND(CPU, TYPE, name) \
+            TYPE name##_handle;  \
+            int name = name##_handle.Get(cpu);
+
+// Masks the result to create narrow_result and creates the instruction context as ctx
+#define CREATE_INST_CONTEXT(result_name, src_name, dst_name)\
+            TResult narrow_result = (TResult) result_name & mask; \
+            Context ctx { result_name, (short)src_name, (short)dst_name, sizeof(TResult), narrow_result };
+
 // Function pointer to instruction action handler
 // The arguments are the context (CPU, Memory and current address location)
 // Returns the amount of cycles it'll take to execute
@@ -56,6 +71,7 @@ public: // TODO: temporary, remove to revert to private.
 
     void Set(Flag f){ Registers.F |= (byte)f; }
     void Reset(Flag f){ Registers.F &= ~(byte)f; }
+    void Toggle(Flag f) { Registers.F ^= (byte)f; }
     bool Check(Flag f) { return (Registers.F & (byte)f) == (byte)f; }
 
     class Memory* Bus;
@@ -161,51 +177,45 @@ public:
             template <typename Op, Op TVal>
             struct Accessor{
                 template <Op R = TVal>
-                short Get(CPU&) { return byte{0}; }
+                short Get(CPU&) { *((int*)0) = 1; return 0; }
+
+                template <Op R = TVal>
+                short Get(CPU&, halfword address) { *((int*)0) = 1; return 0; }
 
                 template <Op R = TVal>
                 void Set(CPU&, short) { return ; }
             };
-
-            template <typename R>
-            static short Get(CPU&) { return byte{0}; }
-
-            template <OperandID R>
-            static short Get(CPU&, halfword address) { return byte{0}; }
-
-            template <OperandID R>
-            static short Get(CPU&) { return byte{0}; }
-
-            template <OperandID R, typename T>
-            static void Set(CPU&, T val) {  }
         };
 
         // Struct used to give context for setting CPU status flags
         // on a given operation result
-        template <typename T>
         struct Context{
-            const int SourceValue;
-            const int DestinationValue;
             const int LongResult;
-            const T   Result;
+            const short SourceValue;
+            const short DestinationValue;
+            const short Width;
+            const short Result;
         };
+        static_assert(
+            sizeof(Context) == (sizeof(short) * 4) + sizeof(int),
+            "`Context` struct is being padded or a new member was added");
 
         template <Flag flag>
-        static bool inline IsFlagSetForResult(int result)
+        static bool inline IsFlagSetForResult(const Context& ctx)
         { *((int*)0) = 1; return false; } // <- Specialized in implementation.
 
         template <Flag flag>
-        static void Calculate(CPU& cpu, int result){
-            if (IsFlagSetForResult<flag>(result))
-                cpu.Set(CPU::Flag::N);
+        static void Calculate(CPU& cpu, const Context& context){
+            if (IsFlagSetForResult<flag>(context))
+                cpu.Set(flag);
             else
-                cpu.Reset(CPU::Flag::N);
+                cpu.Reset(flag);
         }
 
         template <Flag flag, Bit x>
-        static void SetStatus(CPU& cpu, int result){
+        static void SetStatus(CPU& cpu, const Context& context){
             if constexpr (x == Bit::Calculate){
-                Calculate<flag>(cpu, result);
+                Calculate<flag>(cpu, context);
                 return;
             }
 
@@ -217,22 +227,21 @@ public:
             }
         }
 
-        template <Bit Z, Bit N, Bit H, Bit C, typename T>
-        static void EvaluateSideffects(CPU& cpu, T result){
-            SetStatus<Flag::Z, Z>(cpu, result);
-            SetStatus<Flag::N, N>(cpu, result);
-            SetStatus<Flag::H, H>(cpu, result);
-            SetStatus<Flag::C, C>(cpu, result);
+        template <Bit Z, Bit N, Bit H, Bit C>
+        static void EvaluateSideffects(CPU& cpu, const Context& context){
+            SetStatus<Flag::Z, Z>(cpu, context);
+            SetStatus<Flag::N, N>(cpu, context);
+            SetStatus<Flag::H, H>(cpu, context);
+            SetStatus<Flag::C, C>(cpu, context);
         }
 
-        // TODO: Finish example and test!
+        // TODO: Remove
         template <typename TResult, byte TSize, byte TCycles,
             typename TDst, typename TSrc,
             Bit Z, Bit N, Bit H, Bit C>
         static uint64 TemplateAdd(CPU& cpu) {
             // Save location and increase the PC to point to next instruction
-            auto address = cpu.Registers.PC;
-            cpu.Registers.PC += TSize;
+            UPDATE_PC(cpu, TSize)
 
             TDst dest_handle;
             TSrc src_handle;
@@ -242,17 +251,70 @@ public:
             TResult result = src + dst;
             dest_handle.Set(cpu, result);
 
-            Context<TResult> ctx { src, dst, result, (TResult) result };
+            Context ctx { result, src, dst, sizeof(TResult), (TResult) result };
 
             // Evaluate side effects
-            EvaluateSideffects<Z, N, H, C>(cpu, result);
+            EvaluateSideffects<Z, N, H, C>(cpu, ctx);
 
             return TCycles;
         }
 
-        // typedef
-        typedef int (*BinaryOperator)(int, int);
-        typedef int (*UnaryOperator)(int, int);
+        // Simple Load instruction
+        // All but 1 LD instruction variation uses this template
+        template <typename TResult, byte TSize, byte TCycles,
+            typename TDst, typename TSrc>
+        static uint64 Load(CPU& cpu){
+            auto address = cpu.Registers.PC;
+            cpu.Registers.PC += TSize;
+            TDst dest;
+            TSrc src;
+
+            dest.Set(src.Get(cpu, address + 1));
+
+            return TCycles;
+        }
+
+        template <typename TResult, byte TSize, byte TCycles,
+            typename TDst, typename TSrc>
+        static uint64 SetBit(CPU& cpu){
+            auto address = cpu.Registers.PC;
+            cpu.Registers.PC += TSize;
+
+            return TCycles;
+        }
+
+        // TODO: delete if not needed :)
+        // typedef int (*BinaryOperator)(int, int);
+        // typedef int (*UnaryOperator)(int, int);
+
+        template <typename TResult, byte TSize, byte TCycles,
+            auto TExecute,
+            typename TDst, typename TSrc1, typename TSrc2,
+            Bit Z, Bit N, Bit H, Bit C>
+        static uint64 TemplateTernaryOperation(CPU& cpu) {
+            // Save location and increase the PC to point to next instruction
+            UPDATE_PC(cpu, TSize)
+
+            // Fetch operands
+            UNBOX_OPERAND(cpu, TDst, dest);
+            UNBOX_OPERAND(cpu, TSrc1, src1);
+            UNBOX_OPERAND(cpu, TSrc2, src2);
+            const halfword mask = sizeof(TResult) == 1 ? 0xFF : 0xFFFF;
+
+            // Execute
+            int result = TExecute(dest, src1, src2);
+            // NOTE: we go from int to short here. Need to check for possible bugs.
+            // NOTE: Additionally, src2 doesn't make the cut. This is because for ternary operations
+            //       we expect TSrc2 to be some kind of bit operand (e.g. CPU carry or Z flags)
+            CREATE_INST_CONTEXT(result, src1, dest)
+
+            // Evaluate side effects
+            EvaluateSideffects<Z, N, H, C>(cpu, ctx);
+
+            // Writeback
+            dest_handle.Set(cpu, narrow_result);
+            return TCycles;
+        }
 
         template <typename TResult, byte TSize, byte TCycles,
             auto TExecute,
@@ -264,21 +326,20 @@ public:
             cpu.Registers.PC += TSize;
 
             // Fetch operands
-            TDst dest_handle;
-            TSrc src_handle;
-            int dst = dest_handle.Get(cpu);
-            int src = src_handle.Get(cpu);
+            UNBOX_OPERAND(cpu, TDst, dst);
+            UNBOX_OPERAND(cpu, TSrc, src);
             const halfword mask = sizeof(TResult) == 1 ? 0xFF : 0xFFFF;
 
             // Execute
-            int result = TExecute(src, dst);
-            Context<TResult> ctx { src, dst, result, (TResult)(result & mask) };
+            int result = TExecute(dst, src);
+            // NOTE: we go from int to short here. Need to check for possible bugs.
+            CREATE_INST_CONTEXT(result, src, dst)
 
             // Evaluate side effects
-            EvaluateSideffects<Z, N, H, C>(cpu, result);
+            EvaluateSideffects<Z, N, H, C>(cpu, ctx);
 
             // Writeback
-            dest_handle.Set(cpu, (TResult)(result & mask));
+            dst_handle.Set(cpu, narrow_result);
             return TCycles;
         }
 
@@ -288,23 +349,21 @@ public:
             Bit Z, Bit N, Bit H, Bit C>
         static uint64 TemplateUnaryOperation(CPU& cpu) {
             // Save location and increase the PC to point to next instruction
-            auto address = cpu.Registers.PC;
-            cpu.Registers.PC += TSize;
+            UPDATE_PC(cpu, TSize)
 
             // Fetch the operand
-            TDst dest_handle;
-            int dst = dest_handle.Get(cpu);
+            UNBOX_OPERAND(cpu, TDst, dst);
             const halfword mask = sizeof(TResult) == 1 ? 0xFF : 0xFFFF;
 
             // Execute
             int result = TExecute(dst);
-            Context<TResult> ctx { 0, dst, result, (TResult)(result & mask) };
+            CREATE_INST_CONTEXT(result, 0, dst)
 
             // Evaluate side effects
             EvaluateSideffects<Z, N, H, C>(cpu, result);
 
             // Writeback
-            dest_handle.Set(cpu, (TResult)(result & mask));
+            dst_handle.Set(cpu, narrow_result);
             return TCycles;
         }
 
@@ -314,6 +373,9 @@ public:
         static uint64 SetCarry(CPU&);
         static uint64 InvertCarry(CPU&);
 
+        // The one load instruction that doesn't follow the pattern
+        // LD HL,SP+r8 - Load Stack Pointer + signed 8 bit immediate to HL
+        static uint64 Load_HL_SPr8(CPU&);
     };
 
     void NotifyInterrupt();
@@ -322,3 +384,5 @@ public:
 };
 
 #undef MAKE_REGISTER
+#undef UNBOX_OPERAND
+#undef CREATE_INST_CONTEXT
