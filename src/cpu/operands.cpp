@@ -1,6 +1,7 @@
 #include "cpu.h"
 
-using Register = CPU::Instruction::Operand::Register;
+using Operand = CPU::Instruction::Operand;
+using Register = Operand::Register;
 
 // template<Register X>
 // struct CPU::Instruction::Operand::Accessor<Register, X> {
@@ -13,11 +14,11 @@ using Register = CPU::Instruction::Operand::Register;
 // };
 
 template<> template<>
-short CPU::Instruction::Operand::Accessor<Register, Register::A>::Get(CPU& cpu){
+short Operand::Accessor<Register, Register::A>::Get(CPU& cpu){
     return cpu.Registers.A;
 }
 
 template<> template<>
-void CPU::Instruction::Operand::Accessor<Register, Register::A>::Set(CPU& cpu, short val){
+void Operand::Accessor<Register, Register::A>::Set(CPU& cpu, short val){
     cpu.Registers.A = (val & 0xFF) ;
 }

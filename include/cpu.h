@@ -17,9 +17,9 @@
     };\
 
 // Saves PC Address and updates it
-#define UPDATE_PC(X, bytes) \
-            auto address = X.Registers.PC; \
-            X.Registers.PC += bytes;
+#define UPDATE_PC(CPU, bytes) \
+            auto address = CPU.Registers.PC; \
+            CPU.Registers.PC += bytes;
 
 // Creates an instance of the operand and fetches it
 #define UNBOX_OPERAND(CPU, TYPE, name) \
@@ -85,8 +85,155 @@ public: // TODO: temporary, remove to revert to private.
 public:
     // Primarily, namespace for holding instruction definitions and implementations
     struct Instruction {
+
+        // Struct to namespace and represent instruction operands
+        struct Operand {
+            Operand() = delete;
+
+            // Addressing Modes
+            // We've simplified them a bit since they're fairly similar
+
+            // Register addressing mode
+            // This represents operands that are a direct access to a CPU register
+            enum class Register : byte{
+                // Single 8-bit register
+                A, B, C, D, E, H, L,
+                // Wide 16-bit register
+                AF, BC, DE, HL
+            };
+
+            // Used to represent operands that are CPU status flags
+            // This is just a convenient alias for CPU::Flag
+            typedef CPU::Flag StatusFlags;
+
+            // Immediate addressing mode
+            // This represents data that is found immediately besides the instruction opcode
+            enum class Immediate : byte{
+                // 'd' stands for Unsigned (convert to byte or halfword appropriately)
+                d8, d16,
+                // 'r' means data is signed and is used for relative calculations
+                r8
+            };
+
+            // Indirect addressing mode
+            // These operands require a memory address access prior to loading
+            enum class Indirect : byte{
+                // Immediate 8-bit address following the instruction
+                // Must OR with 0xFF00 before dereferencing
+                a8,
+
+                // Immediate 16-bit address following the instruction
+                a16,
+
+                // Single 8-bit register dereference
+                // Must OR with 0xFF00
+                C,
+
+                // Wide 16-bit registers
+                BC, DE, HL,
+            };
+
+            // TODO: DELETE
+            enum class OperandID : halfword{
+                B = 0,
+                C,
+                D,
+                E,
+                H,
+                L,
+                HL,
+                A,
+            };
+
+            // Template struct to access a particular operand
+            // Instantiating this gives a handle to get-set a particular value
+            // Default set methods will crash the program
+            // Specializations are described in `operands.cpp`
+            // IMPROVE: Templatize return types?
+            template <typename Op, Op TVal>
+            struct Accessor{
+                // TODO: Delete
+                template <Op R = TVal>
+                short Get(CPU&) { *((int*)0) = 1; return 0; }
+
+                // Retrieve the operand in question
+                template <Op R = TVal>
+                short Get(CPU&, halfword) { *((int*)0) = 1; return 0; }
+
+                // Set the operand
+                template <Op R = TVal>
+                void Set(CPU&, short) { return ; }
+            };
+        };
+
+        // Struct used to give context for setting CPU status flags
+        // on a given operation result
+        struct Context{
+            const int LongResult;
+            const short SourceValue;
+            const short DestinationValue;
+            const short Width;
+            const short Result;
+        };
+        static_assert(
+            sizeof(Context) == (sizeof(short) * 4) + sizeof(int),
+            "`Context` struct is being padded or a new member was added");
+
         // deleted ctor
         Instruction() = delete;
+
+        // CPU Status flag templates
+        // These templates are used to generate and evaluate the effect
+        // that an executed instruction will have on the CPU status register
+
+        // Represents how an instruction affects a CPU status bit
+        enum class Bit : unsigned char {
+            Set, Reset, Calculate, Ignore
+        };
+
+        // Given context, checks if the Flag should be set or not
+        template <Flag flag>
+        static bool inline IsFlagSetForResult(const Context& ctx)
+        { *((int*)0) = 1; return false; } // <- Specialized in implementation.
+
+        // Determine what value should be set for Flag on CPU given context.
+        template <Flag flag>
+        static void Calculate(CPU& cpu, const Context& context){
+            if (IsFlagSetForResult<flag>(context))
+                cpu.Set(flag);
+            else
+                cpu.Reset(flag);
+        }
+
+        // Set a particular flag according to a bit
+        // Bits can be ignored (no effect), set, reset
+        //  or calculated (computed according to context)
+        template <Flag flag, Bit x>
+        static void SetStatus(CPU& cpu, const Context& context){
+            if constexpr (x == Bit::Calculate){
+                Calculate<flag>(cpu, context);
+                return;
+            }
+
+            if constexpr (x != Bit::Ignore){
+                if constexpr (x == Bit::Set)
+                    cpu.Set(flag);
+                else
+                    cpu.Reset(flag);
+            }
+        }
+
+        // Determine the effects on CPU status flags (register F)
+        // after executing an instruction given context on results.
+        // A NO-OP specialization exists when the template values are Bit::Ignore.
+        // Not all instructions will cause side-effects or call this function
+        template <Bit Z, Bit N, Bit H, Bit C>
+        static void EvaluateSideffects(CPU& cpu, const Context& context){
+            SetStatus<Flag::Z, Z>(cpu, context);
+            SetStatus<Flag::N, N>(cpu, context);
+            SetStatus<Flag::H, H>(cpu, context);
+            SetStatus<Flag::C, C>(cpu, context);
+        }
 
         // Instruction Primitives
         // The instructions below are combined with Template{Unary, Binary, Ternary}Operation
@@ -143,97 +290,13 @@ public:
         // e.g. 0xAB -> 0xBA
         int Swap(int a) { return ((a & 0xF0) >> 4) | ((a & 0xF) << 4); }
 
-        // Enum to represent how an instruction affects a CPU status bit
-        enum class Bit : unsigned char {
-            Set, Reset, Calculate, Ignore
-        };
+        // TODO
+        byte SetBit(byte value, byte bit){ return -1; }
 
-        // Struct to namespace and represent instruction operands
-        struct Operand {
-            Operand() = delete;
-
-            enum class Register : halfword{
-                B = 0,
-                C,
-                D,
-                E,
-                H,
-                L,
-                HL,
-                A,
-            };
-
-            enum class OperandID : halfword{
-                B = 0,
-                C,
-                D,
-                E,
-                H,
-                L,
-                HL,
-                A,
-            };
-
-            template <typename Op, Op TVal>
-            struct Accessor{
-                template <Op R = TVal>
-                short Get(CPU&) { *((int*)0) = 1; return 0; }
-
-                template <Op R = TVal>
-                short Get(CPU&, halfword address) { *((int*)0) = 1; return 0; }
-
-                template <Op R = TVal>
-                void Set(CPU&, short) { return ; }
-            };
-        };
-
-        // Struct used to give context for setting CPU status flags
-        // on a given operation result
-        struct Context{
-            const int LongResult;
-            const short SourceValue;
-            const short DestinationValue;
-            const short Width;
-            const short Result;
-        };
-        static_assert(
-            sizeof(Context) == (sizeof(short) * 4) + sizeof(int),
-            "`Context` struct is being padded or a new member was added");
-
-        template <Flag flag>
-        static bool inline IsFlagSetForResult(const Context& ctx)
-        { *((int*)0) = 1; return false; } // <- Specialized in implementation.
-
-        template <Flag flag>
-        static void Calculate(CPU& cpu, const Context& context){
-            if (IsFlagSetForResult<flag>(context))
-                cpu.Set(flag);
-            else
-                cpu.Reset(flag);
-        }
-
-        template <Flag flag, Bit x>
-        static void SetStatus(CPU& cpu, const Context& context){
-            if constexpr (x == Bit::Calculate){
-                Calculate<flag>(cpu, context);
-                return;
-            }
-
-            if constexpr (x != Bit::Ignore){
-                if constexpr (x == Bit::Set)
-                    cpu.Set(flag);
-                else
-                    cpu.Reset(flag);
-            }
-        }
-
-        template <Bit Z, Bit N, Bit H, Bit C>
-        static void EvaluateSideffects(CPU& cpu, const Context& context){
-            SetStatus<Flag::Z, Z>(cpu, context);
-            SetStatus<Flag::N, N>(cpu, context);
-            SetStatus<Flag::H, H>(cpu, context);
-            SetStatus<Flag::C, C>(cpu, context);
-        }
+        // Instruction Templates.
+        // These instructions are generic enough that they can be templated for all known operands
+        // Below is also the definition for Template{Unary, Binary, Ternary}Operation.
+        // Some macros are defined to reduce boilerplate (Updating PC, unpacking operands, etc)
 
         // TODO: Remove
         template <typename TResult, byte TSize, byte TCycles,
@@ -259,13 +322,13 @@ public:
             return TCycles;
         }
 
-        // Simple Load instruction
-        // All but 1 LD instruction variation uses this template
+        // Simple Load instruction.
+        // TSrc is just forwarded to TDst (i.e. 'LD TDst,TSrc').
+        // All but 1 variation uses this template (see Load_HL_SPr8).
         template <typename TResult, byte TSize, byte TCycles,
             typename TDst, typename TSrc>
         static uint64 Load(CPU& cpu){
-            auto address = cpu.Registers.PC;
-            cpu.Registers.PC += TSize;
+            UPDATE_PC(cpu, TSize)
             TDst dest;
             TSrc src;
 
@@ -274,11 +337,29 @@ public:
             return TCycles;
         }
 
+        // Set a particular bit in TDst operand.
+        // Used exclusively by CB Prefix SET instruction.
+        // A bit different than the rest, this is 'SET TSrc,TDst'
         template <typename TResult, byte TSize, byte TCycles,
             typename TDst, typename TSrc>
         static uint64 SetBit(CPU& cpu){
-            auto address = cpu.Registers.PC;
-            cpu.Registers.PC += TSize;
+            UPDATE_PC(cpu, TSize)
+
+            // TODO: FINISH
+            // Can probably be implemented as a basic instruction
+
+            return TCycles;
+        }
+
+        // Reset a particular bit in TDst operand.
+        // Used exclusively by CB Prefix SET instruction.
+        // A bit different than the rest, this is 'SET TSrc,TDst'
+        template <typename TResult, byte TSize, byte TCycles,
+            typename TDst, typename TSrc>
+        static uint64 ResetBit(CPU& cpu){
+            UPDATE_PC(cpu, TSize)
+
+            // TODO: FINISH
 
             return TCycles;
         }
