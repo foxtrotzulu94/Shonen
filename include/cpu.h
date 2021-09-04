@@ -188,8 +188,8 @@ public:
             return cycles;
         }
 
-        template <typename TDst, typename TSrc,
-            typename TResult, byte TSize, byte TCycles,
+        template <typename TResult, byte TSize, byte TCycles,
+            typename TDst, typename TSrc,
             Bit Z, Bit N, Bit H, Bit C>
         static uint64 TemplateAdd(CPU& cpu) {
             auto address = cpu.Registers.PC;

@@ -40,14 +40,14 @@ int main(int argc, char** argv) {
     auto thing = a.Get(x);
     a.Set(x, 99);
 
-    CPU::Instruction::TemplateAdd< CPU::Instruction::Operand::Accessor<Register, Register::A>,
+    CPU::Instruction::TemplateAdd<byte, 1, 4,
         CPU::Instruction::Operand::Accessor<Register, Register::A>,
-        byte, 1, 4,
+        CPU::Instruction::Operand::Accessor<Register, Register::A>,
         StatusBit::Calculate, StatusBit::Reset, StatusBit::Calculate, StatusBit::Calculate>(x);
 
-    InstructionAction templaty = CPU::Instruction::TemplateAdd< CPU::Instruction::Operand::Accessor<Register, Register::A>,
+    InstructionAction templaty = CPU::Instruction::TemplateAdd< byte, 1, 4,
         CPU::Instruction::Operand::Accessor<Register, Register::A>,
-        byte, 1, 4,
+        CPU::Instruction::Operand::Accessor<Register, Register::A>,
         StatusBit::Calculate, StatusBit::Reset, StatusBit::Calculate, StatusBit::Calculate>;
 
     return 0;
