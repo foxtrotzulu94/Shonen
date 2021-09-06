@@ -259,12 +259,12 @@ public:
         // (Note: the instruction primitives do not affect the CPU... directly at least)
 
         // Add two items
-        int Add(int a, int b) { return a + b; }
-        int Add(int a, int b, byte carry) { return a + b + carry; }
+        static int Add(int a, int b) { return a + b; }
+        static int AddWithCarry(int a, int b, byte carry) { return a + b + carry; }
 
         // Subtract two items
-        int Subtract(int a, int b) { return a - b; }
-        int Subtract(int a, int b, byte carry) { return a - (b + carry); }
+        static int Subtract(int a, int b) { return a - b; }
+        static int SubtractWithCarry(int a, int b, byte carry) { return a - (b + carry); }
 
         // Single increment
         int Increment(int a) { return ++a; }
