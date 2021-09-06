@@ -25,7 +25,6 @@ int main(int argc, char** argv) {
 
     using Flag = CPU::Flag;
     using StatusBit = CPU::Instruction::Bit;
-    using Operand = CPU::Instruction::Operand::OperandID;
 
     using Register = CPU::Instruction::Operand::Register;
 

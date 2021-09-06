@@ -74,9 +74,37 @@ public: // TODO: temporary, remove to revert to private.
     void Toggle(Flag f) { Registers.F ^= (byte)f; }
     bool Check(Flag f) { return (Registers.F & (byte)f) == (byte)f; }
 
+    // Push a value onto the stack
+    void PushStack(halfword value);
+    // Pop a value from the stack
+    halfword PopStack();
+    // Arbitrary jump to the value that is held at 'address'
+    // Specifically, a 2 byte read is done at address and the resulting value
+    // is assigned to the CPU's program counter
+    void JumpIndirect(halfword address);
+    // Do a relative jump by adding the value held at 'address' with the
+    // current value of the Program Counter.
+    // Specifically, 1 byte is read and treated as signed data [-128, +127]
+    // That value is then added to the PC to move forwards/backwards
+    void JumpRelativeToIndirect(halfword address);
+
+    // A handle to the internal memory bus
     class Memory* Bus;
 
-    bool HasInterruptWaiting;
+    // TODO: re-evaluate if we need these two to be separate
+    // Set immediately when the HALT instruction is executed
+    // The GameBoy resumes execution iff an interrupt comes in
+    bool IsHalted : 1;
+    // Set immediately when the STOP instruction is executed
+    // The GameBoy resumes execution only when a button is pressed
+    bool IsStopped: 1;
+
+    // Indicates whether or not the GameBoy has interrupts enabled
+    bool AreInterruptsEnabled : 1;
+    // Used to signal that an interrupt came in and must be serviced
+    // TODO: Servicing an interrupt means polling them and this variable
+    //       Is only set to false once ALL pending interrupts have been serviced
+    bool HasInterruptWaiting  : 1;
 
     static const std::array<InstructionAction,256> BaseTable;
 
@@ -133,18 +161,6 @@ public:
                 BC, DE, HL,
             };
 
-            // TODO: DELETE
-            enum class OperandID : halfword{
-                B = 0,
-                C,
-                D,
-                E,
-                H,
-                L,
-                HL,
-                A,
-            };
-
             // Template struct to access a particular operand
             // Instantiating this gives a handle to get-set a particular value
             // Default set methods will crash the program
@@ -154,11 +170,11 @@ public:
             struct Accessor{
                 // TODO: Delete
                 template <Op R = TVal>
-                short Get(CPU&) { *((int*)0) = 1; return 0; }
+                short Get(CPU&) { CRASH_NOW(); return 0; }
 
                 // Retrieve the operand in question
                 template <Op R = TVal>
-                short Get(CPU&, halfword) { *((int*)0) = 1; return 0; }
+                short Get(CPU&, halfword) { CRASH_NOW(); return 0; }
 
                 // Set the operand
                 template <Op R = TVal>
@@ -194,7 +210,7 @@ public:
         // Given context, checks if the Flag should be set or not
         template <Flag flag>
         static bool inline IsFlagSetForResult(const Context& ctx)
-        { *((int*)0) = 1; return false; } // <- Specialized in implementation.
+        { CRASH_NOW(); return false; } // <- Specialized in implementation.
 
         // Determine what value should be set for Flag on CPU given context.
         template <Flag flag>
@@ -240,7 +256,7 @@ public:
         // By being passed as template arguments and called appropriately
         // The operations use integers to handle overflow/underflow cases correctly
         // Though they themselves could be templatized
-        // (Note: the instruction primitives do not affect the CPU)
+        // (Note: the instruction primitives do not affect the CPU... directly at least)
 
         // Add two items
         int Add(int a, int b) { return a + b; }
@@ -264,34 +280,44 @@ public:
         // Binary XOR operation
         int Xor(int a, int b) { return a ^ b; }
 
-        // Binary shift left
+        // Binary shift left.
         int ShiftLeft(int a) { return a << 1; }
-        // 9 bit rotation to the left
-        // NOTE: This includes the carry bit, which shows up in bit 0 if it was set
+        // 9 bit rotation to the left.
+        // NOTE: This includes the carry bit, which shows up in bit 0 if it was set.
         int RotateLeft(int a, byte carry) { return ShiftLeft(a) | (carry & 0x1); }
-        // 8 bit rotation to the left
-        // NOTE: If the bit 7 is set, it will move into the carry bit and bit 0 as well.
+        // 8 bit rotation to the left.
+        // NOTE: If bit 7 is set, it moves into the carry bit and bit 0 as well.
         int RotateLeftWithCarry(int a) { return (a << 1) | (a >> 7); }
 
-        // Binary shift right
+        // Binary shift right.
         // From Z80-Heaven: The bits are all shifted right, with bit 0 put into the carry flag.
-        // NOTE: in our implementation, if bit 8 is set, then the carry bit will be set
-        // This means we need to make sure to mask the result back to byte
+        // NOTE: in our implementation, if bit 8 is set, then the carry bit will be set.
+        // This means we need to make sure to mask the result back to byte.
         int ShiftRight(int a) { return a >> 1 | ((a & 1) << 8); }
-        // Arithmetic shift right
-        // This shift preserves the value of bit 7, effectively doing a sign extension
-        // Masking with 0x40 and OR'ing the result with that means we preserve bit 7 if set
+        // Arithmetic shift right.
+        // This shift preserves the value of bit 7, effectively doing a sign extension.
+        // Masking with 0x40 and OR'ing the result with that means we preserve bit 7 if set.
         int ShiftRightArithmetic(int a) { return ShiftRight(a) | (a & 0x40); }
-        // 9 bit rotation to the right
-        // NOTE: This includes the carry bit and can set the carry bit
+        // 9 bit rotation to the right.
+        // NOTE: This includes the carry bit and can set the carry bit.
         int RotateRight(int a, byte carry) { return ShiftRight(a) | ( (carry & 0x1) << 7); }
+        // 8 bit rotation to the right.
+        // NOTE: If bit 7 is set, it moves into the carry bit and bit 0 as well.
+        int RotateRightWithCarry(int a) { return ShiftRight(a) | (( a & 1 ) << 7); }
 
         // Swap lower and higher nibbles
         // e.g. 0xAB -> 0xBA
         int Swap(int a) { return ((a & 0xF0) >> 4) | ((a & 0xF) << 4); }
 
-        // TODO
-        byte SetBit(byte value, byte bit){ return -1; }
+        // Set a particular bit of an 8-bit value
+        // Corresponds to CB-prefix instruction 'SET N,VAL'
+        byte SetBit(byte value, byte bit){ return value | (1 << bit); }
+        // Checks if a bit on an 8-bit value has been set
+        // Corresponds to CB-prefix instruction 'BIT N,VAL'
+        byte CheckBit(byte value, byte bit){ return (value | (1 << bit)) == 1 << bit; }
+        // Resets a particular bit of an 8-bit value
+        // Corresponds to CB-prefix instruction 'RES N,VAL'
+        byte ResetBit(byte value, byte bit) { return value & ~(1 << bit); }
 
         // Instruction Templates.
         // These instructions are generic enough that they can be templated for all known operands
@@ -337,37 +363,9 @@ public:
             return TCycles;
         }
 
-        // Set a particular bit in TDst operand.
-        // Used exclusively by CB Prefix SET instruction.
-        // A bit different than the rest, this is 'SET TSrc,TDst'
-        template <typename TResult, byte TSize, byte TCycles,
-            typename TDst, typename TSrc>
-        static uint64 SetBit(CPU& cpu){
-            UPDATE_PC(cpu, TSize)
-
-            // TODO: FINISH
-            // Can probably be implemented as a basic instruction
-
-            return TCycles;
-        }
-
-        // Reset a particular bit in TDst operand.
-        // Used exclusively by CB Prefix SET instruction.
-        // A bit different than the rest, this is 'SET TSrc,TDst'
-        template <typename TResult, byte TSize, byte TCycles,
-            typename TDst, typename TSrc>
-        static uint64 ResetBit(CPU& cpu){
-            UPDATE_PC(cpu, TSize)
-
-            // TODO: FINISH
-
-            return TCycles;
-        }
-
-        // TODO: delete if not needed :)
-        // typedef int (*BinaryOperator)(int, int);
-        // typedef int (*UnaryOperator)(int, int);
-
+        // Generic instruction that takes 3 operands and returns a value
+        // Usually these are of the form OP DST, SRC1 with SRC2 being an additional piece
+        // Of these instructions, Only Add with Carry and Substract with carry fit the bill.
         template <typename TResult, byte TSize, byte TCycles,
             auto TExecute,
             typename TDst, typename TSrc1, typename TSrc2,
@@ -397,14 +395,18 @@ public:
             return TCycles;
         }
 
+        // Generic instruction that takes two operands (TDst adn TSrc), computes a value
+        // and then stores the value in TDst. The actual instruction is an inline function pointer TExecute
+        // Most instructions fall within this template (ADD, CMP, SUB, AND, OR, XOR)
+        // Sometimes an implicit operand is defined in the mnemonic but explicitly mentioned here
+        // For example, 'SUB B' can be written as 'SUB A,B' since it operates on the accumulator register 'A'
         template <typename TResult, byte TSize, byte TCycles,
             auto TExecute,
             typename TDst, typename TSrc,
             Bit Z, Bit N, Bit H, Bit C>
         static uint64 TemplateBinaryOperation(CPU& cpu) {
             // Save location and increase the PC to point to next instruction
-            auto address = cpu.Registers.PC;
-            cpu.Registers.PC += TSize;
+            UPDATE_PC(cpu, TSize)
 
             // Fetch operands
             UNBOX_OPERAND(cpu, TDst, dst);
@@ -424,6 +426,9 @@ public:
             return TCycles;
         }
 
+        // Generic instruction where the single operand holds the value to be operated on
+        // and also is where the result needs to be stored.
+        // Many instructions fall under this template, like Rotate, Shift and Swap.
         template <typename TResult, byte TSize, byte TCycles,
             auto TExecute,
             typename TDst,
@@ -448,19 +453,124 @@ public:
             return TCycles;
         }
 
+        // Push a value onto the stack
+        template <typename TOperand>
+        static uint64 Push(CPU& cpu){
+            UPDATE_PC(cpu, 1)
+
+            UNBOX_OPERAND(cpu, TOperand, value)
+            cpu.PushStack(value);
+
+            return 16;
+        }
+
+        // Pop a value from the stack
+        template <typename TDest>
+        static uint64 Pop(CPU& cpu){
+            UPDATE_PC(cpu, 1)
+
+            TDest handle;
+            handle.Set(cpu, cpu.PopStack());
+
+            // Even though not explicitly handled,
+            // this instruction can affect CPU status registers
+            // exclusively through the use of POP AF
+
+            return 12;
+        }
+
+        // Set the Program Counter to a given value (conditional on TCond)
+        // If IsFunctionCall, this pushes the next instruction (PC + TSsize) onto the stack
+        // Otherwise, this is an arbitrary Call that does not save the PC value
+        // This template is used for CALL, JP and JR instructions!
+        template <byte TSize, byte TCallCycles, byte TSkipCycles, typename TCond,
+            bool IsFunctionCall = false, bool IsRelative = false>
+        static uint64 JumpAndGo(CPU& cpu){
+            static_assert((IsFunctionCall && IsRelative) == false,
+                "A functional call cannot be relative on this platform!");
+            UPDATE_PC(cpu, TSize)
+
+            TCond handle;
+            if (handle.Get(cpu)){
+                auto location = address + 1;
+                if constexpr(IsFunctionCall)
+                    cpu.PushStack(cpu.Registers.PC);
+
+                if constexpr(IsRelative)
+                    cpu.JumpRelativeToIndirect(location);
+                else
+                    cpu.JumpIndirect(location);
+                return TCallCycles;
+            }
+
+            return TSkipCycles;
+        }
+
+        // Calls into the Interrupt location
+        template <byte TLocation>
+        static uint64 Restart(CPU& cpu){
+            UPDATE_PC(cpu, 1)
+            // TODO: verify this is correct
+            // PC+3 seemed like we'd skip an instruction...
+            cpu.PushStack(cpu.Registers.PC);
+            cpu.Registers.PC = (halfword)(TLocation & 0x00FF);
+            return 16;
+        }
+
+        // Executes a return that restores the PC previous value
+        template <byte TCallCycles, byte TSkipCycles, typename TCond,
+            bool IsInterrupt = false>
+        static uint64 Return(CPU& cpu){
+            UPDATE_PC(cpu, 1)
+            TCond handle;
+
+            // RETI's (Interrupt return) are always unconditional
+            // so we can short-circuit here and hint at the compiler
+            if constexpr (IsInterrupt || handle.Get(cpu)){
+                cpu.Registers.PC = cpu.PopStack();
+
+                if constexpr (IsInterrupt)
+                    EnableInterrupts(cpu);
+
+                return TCallCycles;
+            }
+
+            return TSkipCycles;
+        }
+
         // Simple non-template Instruction actions
 
+        // NOOP
         static uint64 NoOp(CPU&);
+        // Set the CPU carry flag
         static uint64 SetCarry(CPU&);
+        // Invert the CPU carry flag
         static uint64 InvertCarry(CPU&);
+
+        // Enable Interrupt handling
+        static uint64 EnableInterrupts(CPU&);
+        // Disable Interrupt handling
+        static uint64 DisableInterrupts(CPU&);
+
+        // Suspend CPU execution
+        static uint64 Halt(CPU&);
+        // Suspend System execution
+        static uint64 Stop(CPU&);
+
+        // Invert the value of the CPU A register.
+        static uint64 ComplementAccumulator(CPU&);
+        // BCD Adjust the CPU A register
+        static uint64 DecimalAdjustAccumulator(CPU&);
 
         // The one load instruction that doesn't follow the pattern
         // LD HL,SP+r8 - Load Stack Pointer + signed 8 bit immediate to HL
         static uint64 Load_HL_SPr8(CPU&);
     };
 
+    // TODO: Implement
     void NotifyInterrupt();
 
+    // TODO: Implement
     uint64 Tick(uint64 cycle_time);
 };
 

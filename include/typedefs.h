@@ -26,6 +26,10 @@ concept Tickable = requires(T a, uint64 cycle) {
     { a.Tick(cycle) } -> std::same_as<uint64>;
 };
 
+// Small macro to make the program fail fast
+// Used when implementation is yet to be done.
+#define CRASH_NOW() *((int*)0) = 1;
+
 // Compile-time constant for checking debug builds
 constexpr bool IS_DEBUG
 #ifdef NDEBUG

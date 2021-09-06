@@ -2,7 +2,6 @@
 
 using Flag = CPU::Flag;
 using StatusBit = CPU::Instruction::Bit;
-using OperandID = CPU::Instruction::Operand::OperandID;
 
 using Context = CPU::Instruction::Context;
 
