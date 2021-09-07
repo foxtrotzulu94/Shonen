@@ -188,6 +188,7 @@ public:
                 void Set(CPU&, const halfword /*address*/, const halfword /*value*/) { return ; }
             };
 
+            // Operand Accessor for values that are not meant to be written back to
             template <typename TType, TType TVal>
             struct ReadOnlyAccessor : public Accessor<TType, TVal> {
                 // TODO: Delete
@@ -203,26 +204,39 @@ public:
                 void Set(CPU&, const halfword, const halfword){};
             };
 
-            // Access constant value that are next to the instruction
+            // Access constant value that are specific to the instruction
+            // For example, use as ConstAccessor<7>();
             template<byte TVal>
             struct ConstAccessor{
-                short Get(CPU&) { return TVal; }
-                short Get(CPU&,  const halfword) { return TVal; }
+                inline const short Get(CPU&) { return TVal; }
+                inline const short Get(CPU&,  const halfword) { return TVal; }
             };
 
-            // TODO: possibly collapse into a single struct?
-            struct HLPostIncrementAccessor {
-                short Get(CPU&);
-                short Get(CPU&, const halfword);
-
-                void Set(CPU&, const halfword, const halfword);
+            // Access a CPU Status flag and compare it to a value
+            // For example, 'NZ' operators would be StatusFlagAccessor<Flag::Z, false>
+            template<StatusFlags TVal, bool TCompareValue = true>
+            struct StatusFlagAccessor{
+                bool Get(CPU& cpu) { return cpu.Check(TVal) == TCompareValue; }
             };
 
-            struct HLPostDecrementAccessor {
-                short Get(CPU&);
-                short Get(CPU&, const halfword);
+            // Special Accessor for (HL+) and (HL-)
+            // This really just extends what the accessor does for Indirect::HL and then executes
+            // Either a post-increment or post-decrement
+            // For example, '(HL-)' would be written as HLIndirectPostOpAccessor<-1>
+            template<int TVal>
+            struct HLIndirectPostOpAccessor : public Accessor<Indirect, Indirect::HL>{
+                short Get(CPU& cpu) {
+                    auto val = Accessor::Get(cpu);
+                    cpu.Registers.HL += TVal;
+                    return val;
+                }
 
-                void Set(CPU&, const halfword, const halfword);
+                short Get(CPU& cpu,  const halfword) { return Get(cpu); }
+
+                void Set(CPU& cpu, const halfword address, const halfword value){
+                    Accessor::Set(cpu, address, value);
+                    cpu.Registers.HL += TVal;
+                };
             };
         };
 
@@ -374,6 +388,7 @@ public:
 
         #undef INT_RESULT
         #undef BYTE_RESULT
+        #undef TEMPLATE_CALL
 
         // Instruction Templates.
         // These instructions are generic enough that they can be templated for all known operands

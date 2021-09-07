@@ -3,6 +3,7 @@
 
 using Operand = CPU::Instruction::Operand;
 using Register = Operand::Register;
+using Status = Operand::StatusFlags;
 using Immediate = Operand::Immediate;
 using Indirect = Operand::Indirect;
 
@@ -88,37 +89,27 @@ short Operand::Accessor<Immediate, Immediate::d16>::Get(CPU& cpu, const halfword
         cpu.Bus->Write(cpu.Registers.REG_NAME, (byte) (val & 0xFF));\
     }
 
-#define INDIRECT_REGISTERS C, BC, DE, HL
+#define INDIRECT_DOUBLE_REGISTERS BC, DE, HL
 
 // Generate accessors for indirect register addressing mode
-FOR_EACH(CREATE_INDIRECT_REGISTER_GET, INDIRECT_REGISTERS)
-FOR_EACH(CREATE_INDIRECT_REGISTER_SET, INDIRECT_REGISTERS)
+FOR_EACH(CREATE_INDIRECT_REGISTER_GET, INDIRECT_DOUBLE_REGISTERS)
+FOR_EACH(CREATE_INDIRECT_REGISTER_SET, INDIRECT_DOUBLE_REGISTERS)
 
 // Special indirect accessors :)
-// (HL-) accessors
-short CPU::Instruction::Operand::HLPostDecrementAccessor::Get(CPU& cpu, const halfword){ return Get(cpu); }
-short CPU::Instruction::Operand::HLPostDecrementAccessor::Get(CPU& cpu){
-    auto ret_val = cpu.Bus->ReadByte(cpu.Registers.HL);
-    --cpu.Registers.HL;
-    return ret_val;
+// (C) accessors, which have to be or'ed with 0xFF00 to get a full address out of them
+template<> template<>
+short Operand::Accessor<Indirect, Indirect::C>::Get(CPU& cpu){
+    return cpu.Bus->ReadByte(cpu.Registers.C | 0xFF00);
 }
 
-void CPU::Instruction::Operand::HLPostDecrementAccessor::Set(CPU& cpu, const halfword, const halfword value){
-    cpu.Bus->Write(cpu.Registers.HL, (byte) (value & 0xFF));
-    --cpu.Registers.HL;
+template<> template<>
+short Operand::Accessor<Indirect, Indirect::C>::Get(CPU& cpu, const halfword){
+    return Get(cpu);
 }
 
-// (HL+) accessors
-short CPU::Instruction::Operand::HLPostIncrementAccessor::Get(CPU& cpu, const halfword){ return Get(cpu); }
-short CPU::Instruction::Operand::HLPostIncrementAccessor::Get(CPU& cpu){
-    auto ret_val = cpu.Bus->ReadByte(cpu.Registers.HL);
-    ++cpu.Registers.HL;
-    return ret_val;
-}
-
-void CPU::Instruction::Operand::HLPostIncrementAccessor::Set(CPU& cpu, const halfword, const halfword value){
-    cpu.Bus->Write(cpu.Registers.HL, (byte) (value & 0xFF));
-    ++cpu.Registers.HL;
+template<> template<>
+void Operand::Accessor<Indirect, Indirect::C>::Set(CPU& cpu, const halfword, const halfword val){
+    cpu.Bus->Write(cpu.Registers.C | 0xFF00, (byte) (val & 0xFF));
 }
 
 // a8,a16 accessors

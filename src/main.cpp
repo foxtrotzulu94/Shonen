@@ -26,14 +26,22 @@ int main(int argc, char** argv) {
     using Flag = CPU::Flag;
     using StatusBit = CPU::Instruction::Bit;
 
-    using Register = CPU::Instruction::Operand::Register;
+    using Operand = CPU::Instruction::Operand;
+    using Register = Operand::Register;
+    using Status = Operand::StatusFlags;
+    using Immediate = Operand::Immediate;
+    using Indirect = Operand::Indirect;
 
     CPU::Instruction::Operand::Accessor<Register, Register::A> a;
+    CPU::Instruction::Operand::Accessor<Immediate, Immediate::r8> c_accs;
 
     CPU x;
     x.Registers.A = 128;
     auto thing = a.Get(x);
     a.Set(x, 0, 99);
+
+    auto val = c_accs.Get(x, 0);
+    c_accs.Set(x, 0, 99);
 
     // CPU::Instruction::TemplateAdd<byte, 1, 4,
     //     CPU::Instruction::Operand::Accessor<Register, Register::A>,
@@ -50,6 +58,7 @@ int main(int argc, char** argv) {
         CPU::Instruction::Operand::Accessor<Register, Register::A>,
         CPU::Instruction::Operand::Accessor<Register, Register::A>,
         StatusBit::Calculate, StatusBit::Reset, StatusBit::Calculate, StatusBit::Calculate>(x);
+
 
 
     return 0;
