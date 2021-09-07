@@ -189,7 +189,8 @@ public:
             const short SourceValue;
             const short DestinationValue;
             const short Width;
-            const short Result;
+            // TODO: Verify this is the right thing to do.
+            const halfword Result;
         };
         static_assert(
             sizeof(Context) == (sizeof(short) * 4) + sizeof(int),
@@ -258,66 +259,75 @@ public:
         // Though they themselves could be templatized
         // (Note: the instruction primitives do not affect the CPU... directly at least)
 
+        // macro for simple function calls
+        #define INT_RESULT static inline const int
+        #define BYTE_RESULT static inline const byte
+        // macro for 2 byte const arguments
+        using const_arg = const halfword;
+
         // Add two items
-        static int Add(int a, int b) { return a + b; }
-        static int AddWithCarry(int a, int b, byte carry) { return a + b + carry; }
+        INT_RESULT Add(const_arg a, const_arg b) { return a + b; }
+        INT_RESULT AddWithCarry(const_arg a, const_arg b, const byte carry) { return a + b + carry; }
 
         // Subtract two items
-        static int Subtract(int a, int b) { return a - b; }
-        static int SubtractWithCarry(int a, int b, byte carry) { return a - (b + carry); }
+        INT_RESULT Subtract(const_arg a, const_arg b) { return a - b; }
+        INT_RESULT SubtractWithCarry(const_arg a, const_arg b, const byte carry) { return a - (b + carry); }
 
         // Single increment
-        int Increment(int a) { return ++a; }
+        INT_RESULT Increment(const_arg a) { return a + 1; }
         // Single decrement
-        int Decrement(int a) { return --a; }
+        INT_RESULT Decrement(const_arg a) { return a - 1; }
 
         // Binary AND operation
-        int And(int a, int b) { return a & b; }
+        INT_RESULT And(const_arg a, const_arg b) { return a & b; }
 
         // Binary OR operation
-        int Or(int a, int b) { return a | b; }
+        INT_RESULT Or(const_arg a, const_arg b) { return a | b; }
 
         // Binary XOR operation
-        int Xor(int a, int b) { return a ^ b; }
+        INT_RESULT Xor(const_arg a, const_arg b) { return a ^ b; }
 
         // Binary shift left.
-        int ShiftLeft(int a) { return a << 1; }
+        INT_RESULT ShiftLeft(const_arg a) { return a << 1; }
         // 9 bit rotation to the left.
         // NOTE: This includes the carry bit, which shows up in bit 0 if it was set.
-        int RotateLeft(int a, byte carry) { return ShiftLeft(a) | (carry & 0x1); }
+        INT_RESULT RotateLeft(const_arg a, const byte carry) { return ShiftLeft(a) | (carry & 0x1); }
         // 8 bit rotation to the left.
         // NOTE: If bit 7 is set, it moves into the carry bit and bit 0 as well.
-        int RotateLeftWithCarry(int a) { return (a << 1) | (a >> 7); }
+        INT_RESULT RotateLeftWithCarry(const_arg a) { return (a << 1) | (a >> 7); }
 
         // Binary shift right.
         // From Z80-Heaven: The bits are all shifted right, with bit 0 put into the carry flag.
         // NOTE: in our implementation, if bit 8 is set, then the carry bit will be set.
         // This means we need to make sure to mask the result back to byte.
-        int ShiftRight(int a) { return a >> 1 | ((a & 1) << 8); }
+        INT_RESULT ShiftRight(const_arg a) { return a >> 1 | ((a & 1) << 8); }
         // Arithmetic shift right.
         // This shift preserves the value of bit 7, effectively doing a sign extension.
         // Masking with 0x40 and OR'ing the result with that means we preserve bit 7 if set.
-        int ShiftRightArithmetic(int a) { return ShiftRight(a) | (a & 0x40); }
+        INT_RESULT ShiftRightArithmetic(const_arg a) { return ShiftRight(a) | (a & 0x40); }
         // 9 bit rotation to the right.
         // NOTE: This includes the carry bit and can set the carry bit.
-        int RotateRight(int a, byte carry) { return ShiftRight(a) | ( (carry & 0x1) << 7); }
+        INT_RESULT RotateRight(const_arg a, const byte carry) { return ShiftRight(a) | ( (carry & 0x1) << 7); }
         // 8 bit rotation to the right.
         // NOTE: If bit 7 is set, it moves into the carry bit and bit 0 as well.
-        int RotateRightWithCarry(int a) { return ShiftRight(a) | (( a & 1 ) << 7); }
+        INT_RESULT RotateRightWithCarry(const_arg a) { return ShiftRight(a) | (( a & 1 ) << 7); }
 
         // Swap lower and higher nibbles
         // e.g. 0xAB -> 0xBA
-        int Swap(int a) { return ((a & 0xF0) >> 4) | ((a & 0xF) << 4); }
+        INT_RESULT Swap(const_arg a) { return ((a & 0xF0) >> 4) | ((a & 0xF) << 4); }
 
         // Set a particular bit of an 8-bit value
         // Corresponds to CB-prefix instruction 'SET N,VAL'
-        byte SetBit(byte value, byte bit){ return value | (1 << bit); }
+        BYTE_RESULT SetBit(const byte value, const byte bit){ return value | (1 << bit); }
         // Checks if a bit on an 8-bit value has been set
         // Corresponds to CB-prefix instruction 'BIT N,VAL'
-        byte CheckBit(byte value, byte bit){ return (value | (1 << bit)) == 1 << bit; }
+        BYTE_RESULT CheckBit(const byte value, const byte bit){ return (value | (1 << bit)) == 1 << bit; }
         // Resets a particular bit of an 8-bit value
         // Corresponds to CB-prefix instruction 'RES N,VAL'
-        byte ResetBit(byte value, byte bit) { return value & ~(1 << bit); }
+        BYTE_RESULT ResetBit(const byte value, const byte bit) { return value & ~(1 << bit); }
+
+        #undef INT_RESULT
+        #undef BYTE_RESULT
 
         // Instruction Templates.
         // These instructions are generic enough that they can be templated for all known operands
