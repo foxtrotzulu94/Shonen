@@ -79,7 +79,7 @@ public: // TODO: temporary, remove to revert to private.
     void Set(Flag f){ Registers.F |= (byte)f; }
     void Reset(Flag f){ Registers.F &= ~(byte)f; }
     void Toggle(Flag f) { Registers.F ^= (byte)f; }
-    bool Check(Flag f) { return (Registers.F & (byte)f) == (byte)f; }
+    bool Check(Flag f) const { return (Registers.F & (byte)f) == (byte)f; }
 
     // Push a value onto the stack
     void PushStack(halfword value);
@@ -177,11 +177,11 @@ public:
             struct Accessor{
                 // TODO: Delete
                 template <TType R = TVal>
-                short Get(CPU&) { CRASH_NOW(); return 0; }
+                short Get(const CPU&) { CRASH_NOW(); return 0; }
 
                 // Retrieve the operand in question
                 template <TType R = TVal>
-                short Get(CPU&, const halfword) { CRASH_NOW(); return 0; }
+                short Get(const CPU&, const halfword) { CRASH_NOW(); return 0; }
 
                 // Set the operand
                 template <TType R = TVal>
@@ -193,11 +193,11 @@ public:
             struct ReadOnlyAccessor : public Accessor<TType, TVal> {
                 // TODO: Delete
                 template <TType R = TVal>
-                short Get(CPU& cpu) { return Accessor<TType, TVal>::Get<TVal>(cpu); }
+                short Get(const CPU& cpu) { return Accessor<TType, TVal>::Get<TVal>(cpu); }
 
                 // Retrieve the operand in question
                 template <TType R = TVal>
-                short Get(CPU& cpu, const halfword address) { return Accessor<TType, TVal>::Get<TVal>(cpu, address); }
+                short Get(const CPU& cpu, const halfword address) { return Accessor<TType, TVal>::Get<TVal>(cpu, address); }
 
                 // Disable the Set method. This is a readonly operand
                 template <TType R = TVal>
@@ -208,15 +208,15 @@ public:
             // For example, use as ConstAccessor<7>();
             template<byte TVal>
             struct ConstAccessor{
-                inline const short Get(CPU&) { return TVal; }
-                inline const short Get(CPU&,  const halfword) { return TVal; }
+                inline const short Get(const CPU&) { return TVal; }
+                inline const short Get(const CPU&,  const halfword) { return TVal; }
             };
 
             // Access a CPU Status flag and compare it to a value
             // For example, 'NZ' operators would be StatusFlagAccessor<Flag::Z, false>
             template<StatusFlags TVal, bool TCompareValue = true>
             struct StatusFlagAccessor{
-                bool Get(CPU& cpu) { return cpu.Check(TVal) == TCompareValue; }
+                bool Get(const CPU& cpu) { return cpu.Check(TVal) == TCompareValue; }
             };
 
             // Special Accessor for (HL+) and (HL-)

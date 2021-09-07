@@ -32,11 +32,11 @@ using Indirect = Operand::Indirect;
 // Direct Accesor macros
 
 #define CREATE_REGISTER_GET(REG_NAME) template<> template<> \
-    short Operand::Accessor<Register, Register::REG_NAME>::Get(CPU& cpu){ \
+    short Operand::Accessor<Register, Register::REG_NAME>::Get(const CPU& cpu){ \
         return cpu.Registers.REG_NAME;\
     }\
     template<> template<> \
-    short Operand::Accessor<Register, Register::REG_NAME>::Get(CPU& cpu, const halfword){ \
+    short Operand::Accessor<Register, Register::REG_NAME>::Get(const CPU& cpu, const halfword){ \
         return cpu.Registers.REG_NAME;\
     }
 
@@ -62,25 +62,25 @@ FOR_EACH(CREATE_REGISTER_SET_HALFWORD, DOUBLE_REGISTERS)
 
 // Immediate Accessors
 template<> template<>
-short Operand::Accessor<Immediate, Immediate::r8>::Get(CPU& cpu, const halfword address){
+short Operand::Accessor<Immediate, Immediate::r8>::Get(const CPU& cpu, const halfword address){
     return (signed char) cpu.Bus->ReadByte(address);
 }
 template<> template<>
-short Operand::Accessor<Immediate, Immediate::d8>::Get(CPU& cpu, const halfword address){
+short Operand::Accessor<Immediate, Immediate::d8>::Get(const CPU& cpu, const halfword address){
     return cpu.Bus->ReadByte(address);
 }
 template<> template<>
-short Operand::Accessor<Immediate, Immediate::d16>::Get(CPU& cpu, const halfword address){
+short Operand::Accessor<Immediate, Immediate::d16>::Get(const CPU& cpu, const halfword address){
     return cpu.Bus->ReadHalfword(address);
 }
 
 // Indirect Accessor macros
 #define CREATE_INDIRECT_REGISTER_GET(REG_NAME) template<> template<> \
-    short Operand::Accessor<Indirect, Indirect::REG_NAME>::Get(CPU& cpu){ \
+    short Operand::Accessor<Indirect, Indirect::REG_NAME>::Get(const CPU& cpu){ \
         return cpu.Bus->ReadByte(cpu.Registers.REG_NAME);\
     }\
     template<> template<>\
-    short Operand::Accessor<Indirect, Indirect::REG_NAME>::Get(CPU& cpu, const halfword){ \
+    short Operand::Accessor<Indirect, Indirect::REG_NAME>::Get(const CPU& cpu, const halfword){ \
         return cpu.Bus->ReadByte(cpu.Registers.REG_NAME);\
     }
 
@@ -98,12 +98,12 @@ FOR_EACH(CREATE_INDIRECT_REGISTER_SET, INDIRECT_DOUBLE_REGISTERS)
 // Special indirect accessors :)
 // (C) accessors, which have to be or'ed with 0xFF00 to get a full address out of them
 template<> template<>
-short Operand::Accessor<Indirect, Indirect::C>::Get(CPU& cpu){
+short Operand::Accessor<Indirect, Indirect::C>::Get(const CPU& cpu){
     return cpu.Bus->ReadByte(cpu.Registers.C | 0xFF00);
 }
 
 template<> template<>
-short Operand::Accessor<Indirect, Indirect::C>::Get(CPU& cpu, const halfword){
+short Operand::Accessor<Indirect, Indirect::C>::Get(const CPU& cpu, const halfword){
     return Get(cpu);
 }
 
@@ -116,7 +116,7 @@ void Operand::Accessor<Indirect, Indirect::C>::Set(CPU& cpu, const halfword, con
 // Note we don't override the Get(CPU&) accessor since that should crash if ever used with this addressing mode
 // TODO: Double check these indirections here....
 template<Indirect AX>
-halfword solve_location(CPU& cpu, const halfword address){
+halfword solve_location(const CPU& cpu, const halfword address){
     static_assert(AX == Indirect::a16 || AX == Indirect::a8);
     if constexpr (AX == Indirect::a8)
         return 0xFF00 | cpu.Bus->ReadByte(address);
@@ -125,7 +125,7 @@ halfword solve_location(CPU& cpu, const halfword address){
 }
 
 #define CREATE_INDIRECT_IMMEDIATE_GET(AX) template<> template<> \
-    short Operand::Accessor<Indirect, Indirect::AX>::Get(CPU& cpu, const halfword address){ \
+    short Operand::Accessor<Indirect, Indirect::AX>::Get(const CPU& cpu, const halfword address){ \
         static_assert(Indirect::AX == Indirect::a16 || Indirect::AX == Indirect::a8);\
         return cpu.Bus->ReadByte(solve_location<Indirect::AX>(cpu, address));\
     }
