@@ -9,7 +9,7 @@ using Register = CPU::Instruction::Operand::Register;
 
 static auto Test = Instr::TemplateBinaryOperation<
     halfword, 1, 8,
-    CPU::Instruction::Add,
+    CPU::Instruction::Add<halfword>,
     Op::Accessor<Register, Register::HL>,
     Op::Accessor<Register, Register::BC>,
     StatusBit::Ignore, StatusBit::Reset, StatusBit::Calculate, StatusBit::Calculate>;

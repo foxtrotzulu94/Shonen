@@ -33,7 +33,7 @@ int main(int argc, char** argv) {
     CPU x;
     x.Registers.A = 128;
     auto thing = a.Get(x);
-    a.Set(x, 99);
+    a.Set(x, 0, 99);
 
     // CPU::Instruction::TemplateAdd<byte, 1, 4,
     //     CPU::Instruction::Operand::Accessor<Register, Register::A>,
@@ -50,6 +50,7 @@ int main(int argc, char** argv) {
         CPU::Instruction::Operand::Accessor<Register, Register::A>,
         CPU::Instruction::Operand::Accessor<Register, Register::A>,
         StatusBit::Calculate, StatusBit::Reset, StatusBit::Calculate, StatusBit::Calculate>(x);
+
 
     return 0;
 }

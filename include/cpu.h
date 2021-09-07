@@ -21,10 +21,17 @@
             auto address = CPU.Registers.PC; \
             CPU.Registers.PC += bytes;
 
-// Creates an instance of the operand and fetches it
+// Creates an instance of the operand and fetches it directly
+// No memory indirections are expected here.
 #define UNBOX_OPERAND(CPU, TYPE, name) \
             TYPE name##_handle;  \
-            int name = name##_handle.Get(cpu);
+            auto name = name##_handle.Get(CPU);
+
+// Creates an instance of the operand and fetches it,
+// possibly incurring in a memory indirection along the way
+#define UNBOX_OPERAND_WITH_ADDRESS(CPU, ADDRESS, TYPE, name) \
+            TYPE name##_handle;  \
+            auto name = name##_handle.Get(CPU, ADDRESS);
 
 // Masks the result to create narrow_result and creates the instruction context as ctx
 #define CREATE_INST_CONTEXT(result_name, src_name, dst_name)\
@@ -127,7 +134,7 @@ public:
                 // Single 8-bit register
                 A, B, C, D, E, H, L,
                 // Wide 16-bit register
-                AF, BC, DE, HL
+                AF, BC, DE, HL, SP
             };
 
             // Used to represent operands that are CPU status flags
@@ -166,19 +173,56 @@ public:
             // Default set methods will crash the program
             // Specializations are described in `operands.cpp`
             // IMPROVE: Templatize return types?
-            template <typename Op, Op TVal>
+            template <typename TType, TType TVal>
             struct Accessor{
                 // TODO: Delete
-                template <Op R = TVal>
+                template <TType R = TVal>
                 short Get(CPU&) { CRASH_NOW(); return 0; }
 
                 // Retrieve the operand in question
-                template <Op R = TVal>
-                short Get(CPU&, halfword) { CRASH_NOW(); return 0; }
+                template <TType R = TVal>
+                short Get(CPU&, const halfword) { CRASH_NOW(); return 0; }
 
                 // Set the operand
-                template <Op R = TVal>
-                void Set(CPU&, short) { return ; }
+                template <TType R = TVal>
+                void Set(CPU&, const halfword /*address*/, const halfword /*value*/) { return ; }
+            };
+
+            template <typename TType, TType TVal>
+            struct ReadOnlyAccessor : public Accessor<TType, TVal> {
+                // TODO: Delete
+                template <TType R = TVal>
+                short Get(CPU& cpu) { return Accessor<TType, TVal>::Get<TVal>(cpu); }
+
+                // Retrieve the operand in question
+                template <TType R = TVal>
+                short Get(CPU& cpu, const halfword address) { return Accessor<TType, TVal>::Get<TVal>(cpu, address); }
+
+                // Disable the Set method. This is a readonly operand
+                template <TType R = TVal>
+                void Set(CPU&, const halfword, const halfword){};
+            };
+
+            // Access constant value that are next to the instruction
+            template<byte TVal>
+            struct ConstAccessor{
+                short Get(CPU&) { return TVal; }
+                short Get(CPU&,  const halfword) { return TVal; }
+            };
+
+            // TODO: possibly collapse into a single struct?
+            struct HLPostIncrementAccessor {
+                short Get(CPU&);
+                short Get(CPU&, const halfword);
+
+                void Set(CPU&, const halfword, const halfword);
+            };
+
+            struct HLPostDecrementAccessor {
+                short Get(CPU&);
+                short Get(CPU&, const halfword);
+
+                void Set(CPU&, const halfword, const halfword);
             };
         };
 
@@ -252,7 +296,7 @@ public:
             SetStatus<Flag::C, C>(cpu, context);
         }
 
-        // Instruction Primitives
+        // Instruction Building Blocks
         // The instructions below are combined with Template{Unary, Binary, Ternary}Operation
         // By being passed as template arguments and called appropriately
         // The operations use integers to handle overflow/underflow cases correctly
@@ -260,13 +304,15 @@ public:
         // (Note: the instruction primitives do not affect the CPU... directly at least)
 
         // macro for simple function calls
+        #define TEMPLATE_CALL template<typename T> \
+                static inline const
         #define INT_RESULT static inline const int
         #define BYTE_RESULT static inline const byte
         // macro for 2 byte const arguments
         using const_arg = const halfword;
 
         // Add two items
-        INT_RESULT Add(const_arg a, const_arg b) { return a + b; }
+        TEMPLATE_CALL int Add(const T a, const T b) { return a + b; }
         INT_RESULT AddWithCarry(const_arg a, const_arg b, const byte carry) { return a + b + carry; }
 
         // Subtract two items
@@ -385,8 +431,8 @@ public:
             UPDATE_PC(cpu, TSize)
 
             // Fetch operands
-            UNBOX_OPERAND(cpu, TDst, dest);
-            UNBOX_OPERAND(cpu, TSrc1, src1);
+            UNBOX_OPERAND_WITH_ADDRESS(cpu, address, TDst, dest);
+            UNBOX_OPERAND_WITH_ADDRESS(cpu, address, TSrc1, src1);
             UNBOX_OPERAND(cpu, TSrc2, src2);
             const halfword mask = sizeof(TResult) == 1 ? 0xFF : 0xFFFF;
 
@@ -419,8 +465,8 @@ public:
             UPDATE_PC(cpu, TSize)
 
             // Fetch operands
-            UNBOX_OPERAND(cpu, TDst, dst);
-            UNBOX_OPERAND(cpu, TSrc, src);
+            UNBOX_OPERAND_WITH_ADDRESS(cpu, address, TDst, dst);
+            UNBOX_OPERAND_WITH_ADDRESS(cpu, address, TSrc, src);
             const halfword mask = sizeof(TResult) == 1 ? 0xFF : 0xFFFF;
 
             // Execute
@@ -432,7 +478,7 @@ public:
             EvaluateSideffects<Z, N, H, C>(cpu, ctx);
 
             // Writeback
-            dst_handle.Set(cpu, narrow_result);
+            dst_handle.Set(cpu, address, narrow_result);
             return TCycles;
         }
 
@@ -448,7 +494,7 @@ public:
             UPDATE_PC(cpu, TSize)
 
             // Fetch the operand
-            UNBOX_OPERAND(cpu, TDst, dst);
+            UNBOX_OPERAND_WITH_ADDRESS(cpu, address, TDst, dst);
             const halfword mask = sizeof(TResult) == 1 ? 0xFF : 0xFFFF;
 
             // Execute
@@ -459,7 +505,7 @@ public:
             EvaluateSideffects<Z, N, H, C>(cpu, result);
 
             // Writeback
-            dst_handle.Set(cpu, narrow_result);
+            dst_handle.Set(cpu, address, narrow_result);
             return TCycles;
         }
 
@@ -480,7 +526,7 @@ public:
             UPDATE_PC(cpu, 1)
 
             TDest handle;
-            handle.Set(cpu, cpu.PopStack());
+            handle.Set(cpu, address, cpu.PopStack());
 
             // Even though not explicitly handled,
             // this instruction can affect CPU status registers
@@ -586,4 +632,5 @@ public:
 
 #undef MAKE_REGISTER
 #undef UNBOX_OPERAND
+#undef UNBOX_OPERAND_WITH_ADDRESS
 #undef CREATE_INST_CONTEXT
