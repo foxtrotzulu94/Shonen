@@ -1,0 +1,245 @@
+{
+    "notes":{
+    },
+    "translation":{
+        "size" : ["byte", "halfword"],
+        "TResult": "size"
+    },
+    "templates":
+    {
+        "Load":
+        {
+            "args": ["TResult", "TSize", "TCycles", "TDst", "TSrc"]
+        },
+        "TemplateTernaryOperation": {
+            "args": ["TResult", "TSize", "TCycles", "TExecute", "TDst", "TSrc1", "TSrc2", "Z", "N", "H", "C"]
+        },
+        "TemplateBinaryOperation": {
+            "args": ["TResult", "TSize", "TCycles", "TExecute", "TDst", "TSrc", "Z", "N", "H", "C"]
+        },
+        "TemplateUnaryOperation": {
+            "args": ["TResult", "TSize", "TCycles", "TExecute", "TDst", "Z", "N", "H", "C"]
+        },
+        "Push": {
+            "args": ["TOperand"]
+        },
+        "Pop": {
+            "args": ["TDst"]
+        },
+        "JumpAndGo": {
+            "args": ["TSize", "TCallCycles", "TSkipCycles", "TCond", "IsFunctionCall", "IsRelative"]
+        },
+        "Restart":{
+            "args": ["TLocation"]
+        },
+        "Return":{
+            "args": ["TCallCycles", "TSkipCycles", "TCond", "IsInterrupt"]
+        }
+    },
+    "operations":{
+        "INVALID": "InvalidInstruction",
+        "PREFIX": "InvalidInstruction",
+        "NOP": "NoOp",
+        "STOP": "Stop",
+        "CCF": "InvertCarry",
+        "SCF": "SetCarry",
+        "CPL": "ComplementAccumulator",
+        "DAA": "DecimalAdjustAccumulator",
+        "DI": "DisableInterrupts",
+        "EI": "EnableInterrupts",
+        "HALT": "Halt",
+
+        "CALL": {
+            "type": "template",
+            "template": "JumpAndGo",
+            "IsFunctionCall": true
+        },
+        "JP": {
+            "type": "template",
+            "template": "JumpAndGo",
+            "notes": "Nothing to overwrite :)"
+        },
+        "JR": {
+            "type": "template",
+            "template": "JumpAndGo",
+            "IsFunctionCall": false,
+            "IsRelative": true
+        },
+        "RET": {
+            "type": "template",
+            "template": "Return"
+        },
+        "RETI": {
+            "type": "template",
+            "template": "Return",
+            "IsInterrupt": true
+        },
+        "RST": {
+            "type": "template",
+            "template": "Restart"
+        },
+
+        "POP": {
+            "type": "template",
+            "template": "Pop"
+        },
+        "PUSH": {
+            "type": "template",
+            "template": "Push"
+        },
+        "LD": {
+            "type": "template",
+            "template": "Load"
+        },
+        "LDH": {
+            "type": "template",
+            "template": "Load"
+        },
+
+        "AND": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "And"
+        },
+        "OR": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "Or"
+        },
+        "XOR":{
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "Xor"
+        },
+
+        "ADC": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "AddWithCarry"
+        },
+        "ADD":{
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "Add"
+        },
+        "CP": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "Compare"
+        },
+        "SBC": {
+            "type": "template",
+            "template": "TemplateTernaryOperation",
+            "TExecute": "SubtractWithCarry",
+            "TSrc2": "CPU.c"
+        },
+        "SUB": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "Subtract"
+        },
+        "DEC": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "Decrement"
+        },
+        "INC": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "Increment"
+        },
+
+        "BIT": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "CheckBit"
+        },
+        "RES": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "ResetBit"
+        },
+        "SET": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "SetBit"
+        },
+
+        "RL": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "RotateLeft",
+            "TSrc": "CPU.c"
+        },
+        "RLA": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "RotateLeft",
+            "TDst": "A",
+            "TSrc": "CPU.c",
+            "notes": "Performs an RL A, but is much faster and S, Z, and P/V flags are preserved."
+        },
+        "RLC": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "RotateLeftWithCarry"
+        },
+        "RLCA": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "RotateLeftWithCarry",
+            "TDst": "A",
+            "TSrc": "CPU.c",
+            "notes": "Performs RLC A much quicker, and modifies the flags differently"
+        },
+        "SLA": {
+            "type": "template",
+            "template": "TemplateUnaryOperation",
+            "TExecute": "ShiftLeft"
+        },
+
+        "RR": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "RotateRight",
+            "TSrc": "CPU.c"
+        },
+        "RRA": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "RotateRight",
+            "TDst": "A",
+            "TSrc": "CPU.c",
+            "notes": "RRA mnemonic has no operands, but can be implemented this way"
+        },
+        "RRC": {
+            "type": "template",
+            "template": "TemplateBinaryOperation",
+            "TExecute": "RotateRightWithCarry"
+        },
+        "RRCA": {
+            "type": "template",
+            "template": "TemplateUnaryOperation",
+            "TExecute": "RotateRightWithCarry",
+            "TDst": "A",
+            "TSrc": "CPU.c",
+            "notes": "Performs a RRC A faster and modifies the flags differently."
+        },
+        "SRA": {
+            "type": "template",
+            "template": "TemplateUnaryOperation",
+            "TExecute": "ShiftRightArithmetic"
+        },
+        "SRL": {
+            "type": "template",
+            "template": "TemplateUnaryOperation",
+            "TExecute": "ShiftRight"
+        },
+
+        "SWAP": {
+            "type": "template",
+            "template": "TemplateUnaryOperation",
+            "TExecute": "Swap"
+        }
+    }
+}

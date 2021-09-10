@@ -536,11 +536,11 @@ public:
         }
 
         // Pop a value from the stack
-        template <typename TDest>
+        template <typename TDst>
         static uint64 Pop(CPU& cpu){
             UPDATE_PC(cpu, 1)
 
-            TDest handle;
+            TDst handle;
             handle.Set(cpu, address, cpu.PopStack());
 
             // Even though not explicitly handled,
@@ -636,6 +636,9 @@ public:
         // The one load instruction that doesn't follow the pattern
         // LD HL,SP+r8 - Load Stack Pointer + signed 8 bit immediate to HL
         static uint64 Load_HL_SPr8(CPU&);
+
+        // Invalid instruction :)
+        static uint64 InvalidInstruction(CPU&) { CRASH_NOW(); return -1; }
     };
 
     // empty ctor

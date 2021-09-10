@@ -11,6 +11,8 @@ using Register = CPU::Instruction::Operand::Register;
 /*static*/ const std::array<InstructionAction,256> CPU::BaseTable =
 {
     0,
+    
+    // 0x9 -> ADD HL,BC | size:1 cycles:8 flags: [-,0,H,C]
     Instr::TemplateBinaryOperation<
         halfword, 1, 8,
         CPU::Instruction::Add,

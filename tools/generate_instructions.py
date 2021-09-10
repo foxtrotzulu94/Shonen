@@ -38,18 +38,31 @@ def determine_operation(params, instr):
     retVal = params['operations'][instr.operation]
     return retVal
 
+def generate_simple_instruction(file_handle, params, instr):
+    pass
+
 def generate_known_instruction(file_handle, params, instr):
+    new_line = lambda: write_line_with_indent(file_handle, "")
     declare = lambda x: write_line_with_indent(file_handle, x)
     write = lambda x: write_line_with_indent(file_handle, x, 2)
 
-    # TODO: consult with params if this is a template or what
+    new_line()
+    declare("// {}".format(instr.to_comment_string()))
 
-    declare("Instr::{}<".format(determine_operation(params, instr)))
-    write("halfword, 1, 8,")
-    write("CPU::Instruction::Add,")
-    write("Op::Accessor<Register, Register::HL>,")
-    write("Op::Accessor<Register, Register::BC>,")
-    write("StatusBit::Ignore, StatusBit::Reset, StatusBit::Calculate, StatusBit::Calculate>")
+    # TODO: consult with params if this is a template or what
+    target = params['operations'][instr.operation]
+    if type(target) is str:
+        # this was a string
+        declare("Instr::{}<".format(determine_operation(params, instr)))
+        write("halfword, 1, 8,")
+        write("CPU::Instruction::Add,")
+        write("Op::Accessor<Register, Register::HL>,")
+        write("Op::Accessor<Register, Register::BC>,")
+        write("StatusBit::Ignore, StatusBit::Reset, StatusBit::Calculate, StatusBit::Calculate>")
+        pass
+    elif 'type' in target and target['type'] == 'template':
+        # this target is template
+        pass
 #end
 
 def generate_code(filename, table_name, instrs):
@@ -57,14 +70,14 @@ def generate_code(filename, table_name, instrs):
         os.remove(filename)
 
     # TEST CODE
-    params = {'operations': {'LD': 'Load'}}
+    params = {'operations': {'ADD': 'TemplateBinaryOperation'}}
 
     with open(filename, 'w') as cpp_file:
         write_file_header(cpp_file)
         write_table_declaration_start(cpp_file, table_name)
         # TODO: Generate actual code here
         write_line_with_indent(cpp_file, "0,")
-        generate_known_instruction(cpp_file, params, instrs[1])
+        generate_known_instruction(cpp_file, params, instrs[9])
         write_table_declaration_end(cpp_file)
     #end open file
 #end generate code
