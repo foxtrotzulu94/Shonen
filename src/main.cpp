@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
 
     cout << test<99>() << endl;
 
-    using Flag = CPU::Flag;
+    using Flag = CPU::Instruction::Operand::StatusFlags;
     using StatusBit = CPU::Instruction::Bit;
 
     using Operand = CPU::Instruction::Operand;
@@ -35,8 +35,9 @@ int main(int argc, char** argv) {
     CPU::Instruction::Operand::Accessor<Register, Register::A> a;
     CPU::Instruction::Operand::Accessor<Immediate, Immediate::r8> c_accs;
 
+    GameBoy gb;
+
     CPU x;
-    x.Registers.A = 128;
     auto thing = a.Get(x);
     a.Set(x, 0, 99);
 

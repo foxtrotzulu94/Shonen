@@ -44,7 +44,7 @@
 typedef uint64 (*InstructionAction)(class CPU&);
 
 class CPU {
-public: // TODO: temporary, remove to revert to private.
+private: // For direct register access, comment this
     // Represents the CPU Status flag bits
     enum class Flag : unsigned char {
         // Zero Flag
@@ -138,7 +138,7 @@ public:
             };
 
             // Used to represent operands that are CPU status flags
-            // This is just a convenient alias for CPU::Flag
+            // This is just a convenient (public) alias for CPU::Flag
             typedef CPU::Flag StatusFlags;
 
             // Immediate addressing mode
@@ -637,6 +637,12 @@ public:
         // LD HL,SP+r8 - Load Stack Pointer + signed 8 bit immediate to HL
         static uint64 Load_HL_SPr8(CPU&);
     };
+
+    // empty ctor
+    CPU();
+
+    // Important ctor
+    CPU(Memory&);
 
     // TODO: Implement
     void NotifyInterrupt();

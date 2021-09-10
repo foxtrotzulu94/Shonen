@@ -115,25 +115,26 @@ void Operand::Accessor<Indirect, Indirect::C>::Set(CPU& cpu, const halfword, con
 // a8,a16 accessors
 // Note we don't override the Get(CPU&) accessor since that should crash if ever used with this addressing mode
 // TODO: Double check these indirections here....
-template<Indirect AX>
-halfword solve_location(const CPU& cpu, const halfword address){
-    static_assert(AX == Indirect::a16 || AX == Indirect::a8);
-    if constexpr (AX == Indirect::a8)
-        return 0xFF00 | cpu.Bus->ReadByte(address);
-    else
-        return cpu.Bus->ReadHalfword(address);
-}
 
 #define CREATE_INDIRECT_IMMEDIATE_GET(AX) template<> template<> \
     short Operand::Accessor<Indirect, Indirect::AX>::Get(const CPU& cpu, const halfword address){ \
         static_assert(Indirect::AX == Indirect::a16 || Indirect::AX == Indirect::a8);\
-        return cpu.Bus->ReadByte(solve_location<Indirect::AX>(cpu, address));\
+        halfword loc = 0xFF00; \
+        if constexpr (Indirect::AX == Indirect::a8) \
+            loc = loc | cpu.Bus->ReadByte(address); \
+        else \
+            loc = cpu.Bus->ReadHalfword(address); \
+        return cpu.Bus->ReadByte(loc);\
     }
 
 #define CREATE_INDIRECT_IMMEDIATE_SET(AX) template<> template<> \
     void Operand::Accessor<Indirect, Indirect::AX>::Set(CPU& cpu, const halfword address, const halfword value){ \
         static_assert(Indirect::AX == Indirect::a16 || Indirect::AX == Indirect::a8);\
-        auto real_address = solve_location<Indirect::AX>(cpu, address);      \
+        halfword real_address = 0xFF00; \
+        if constexpr (Indirect::AX == Indirect::a8) \
+            real_address = real_address | cpu.Bus->ReadByte(address); \
+        else \
+            real_address = cpu.Bus->ReadHalfword(address); \
         if constexpr (Indirect::AX == Indirect::a8) \
             return cpu.Bus->Write(real_address, (byte) (value & 0xFF));      \
         else                                        \

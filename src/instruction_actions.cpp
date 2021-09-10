@@ -2,7 +2,7 @@
 #include "memory.h"
 
 using Register = CPU::Instruction::Operand::Register;
-using Flag = CPU::Flag;
+using Flag = CPU::Instruction::Operand::StatusFlags;
 
 uint64 CPU::Instruction::NoOp(CPU& cpu){
     // NOP instruction
@@ -155,5 +155,3 @@ uint64 CPU::Instruction::Load_HL_SPr8(CPU& cpu){
     cpu.Registers.HL = narrow_result;
     return 12;
 }
-
-// TODO: Implement instructions here

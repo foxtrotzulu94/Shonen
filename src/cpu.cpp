@@ -3,6 +3,16 @@
 #include "cpu.h"
 #include "memory.h"
 
+// empty ctor
+CPU::CPU() : Bus(nullptr){
+
+}
+
+// Important ctor
+CPU::CPU(Memory& memory) : Bus(&memory){
+
+}
+
 void CPU::PushStack(halfword value){
     Registers.SP -= 2;
     Bus->Write(Registers.SP, value);

@@ -1,6 +1,6 @@
 #include "cpu.h"
 
-using Flag = CPU::Flag;
+using Flag = CPU::Instruction::Operand::StatusFlags;
 using StatusBit = CPU::Instruction::Bit;
 
 using Context = CPU::Instruction::Context;
