@@ -326,7 +326,7 @@ public:
         using const_arg = const halfword;
 
         // Add two items
-        TEMPLATE_CALL int Add(const T a, const T b) { return a + b; }
+        INT_RESULT Add(const_arg a, const_arg b) { return a + b; }
         INT_RESULT AddWithCarry(const_arg a, const_arg b, const byte carry) { return a + b + carry; }
 
         // Subtract two items
