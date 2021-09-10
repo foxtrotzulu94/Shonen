@@ -4136,7 +4136,7 @@
         "prefix": null,
         "operation": "JP",
         "operands": [
-            "(HL)"
+            "HL"
         ],
         "opcode_bin": "0b11101001",
         "opcode_hex": "0xe9"
