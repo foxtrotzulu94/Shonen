@@ -38,3 +38,4 @@ CMakeFiles
 CMakeCache.txt
 SDL2ConfigVersion.cmake
 cmake_install.cmake
+*.pyc
