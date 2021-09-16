@@ -28,7 +28,12 @@ concept Tickable = requires(T a, uint64 cycle) {
 
 // Small macro to make the program fail fast
 // Used when implementation is yet to be done.
-#define CRASH_NOW() *((int*)0) = 1;
+#ifdef _MSC_VER
+#include <assert.h>
+#define CRASH_NOW() assert(false);
+#else
+#define CRASH_NOW() __builtin_trap();
+#endif
 
 // Compile-time constant for checking debug builds
 constexpr bool IS_DEBUG

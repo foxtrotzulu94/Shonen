@@ -29,36 +29,28 @@ using Indirect = Operand::Indirect;
   __VA_OPT__(FOR_EACH_AGAIN PARENS (macro, __VA_ARGS__))
 #define FOR_EACH_AGAIN() FOR_EACH_HELPER
 
-// Direct Accesor macros
+#define CREATE_STRUCT_HELPER(TYPE, VALUE, GET, SET) \
+template<>\
+struct Operand::Accessor <TYPE, TYPE::VALUE>{\
+    GET(VALUE)\
+    SET(VALUE)\
+};
 
-#define CREATE_REGISTER_GET(REG_NAME) template<> template<> \
-    short Operand::Accessor<Register, Register::REG_NAME>::Get(const CPU& cpu){ \
-        return cpu.Registers.REG_NAME;\
-    }\
-    template<> template<> \
-    short Operand::Accessor<Register, Register::REG_NAME>::Get(const CPU& cpu, const halfword){ \
-        return cpu.Registers.REG_NAME;\
-    }
+// Direct registers Accesor macros
+#define REGISTER_GET(REG_NAME) \
+short Get(const CPU& cpu) { return cpu.Registers.REG_NAME; }\
+short Get(const CPU& cpu, const halfword) { return cpu.Registers.REG_NAME; }
 
-#define CREATE_REGISTER_SET_BYTE(REG_NAME) template<> template<> \
-    void Operand::Accessor<Register, Register::REG_NAME>::Set(CPU& cpu, const halfword, const halfword val){ \
-        cpu.Registers.REG_NAME =  (val & 0xFF);\
-    }\
+#define REGISTER_SET_BYTE(REG_NAME) void  Set(CPU& cpu, const halfword, const halfword val) { cpu.Registers.REG_NAME =  (val & 0xFF); }
+#define REGISTER_SET_HALFWORD(REG_NAME) void  Set(CPU& cpu, const halfword, const halfword val) { cpu.Registers.REG_NAME =  val; }
+#define REGISTER_SET(REG_NAME, TYPE) REGISTER_SET_##TYPE
 
-#define CREATE_REGISTER_SET_HALFWORD(REG_NAME) template<> template<> \
-    void Operand::Accessor<Register, Register::REG_NAME>::Set(CPU& cpu, const halfword, const halfword val){ \
-        cpu.Registers.REG_NAME =  val;\
-    }\
+#define CREATE_REGISTER_STRUCT(REG_NAME, TYPE) CREATE_STRUCT_HELPER(Register, REG_NAME, REGISTER_GET, REGISTER_SET_##TYPE)
+#define CREATE_BYTE_REGISTER_STRUCT(REG_NAME) CREATE_REGISTER_STRUCT(REG_NAME, BYTE)
+#define CREATE_HALFWORD_REGISTER_STRUCT(REG_NAME) CREATE_REGISTER_STRUCT(REG_NAME, HALFWORD)
 
-#define SINGLE_REGISTERS A, B, C, D, E, H, L
-#define DOUBLE_REGISTERS AF, BC, DE, HL, SP
-
-// Generate accessors for direct register addressing mode
-FOR_EACH(CREATE_REGISTER_GET, SINGLE_REGISTERS)
-FOR_EACH(CREATE_REGISTER_SET_BYTE, SINGLE_REGISTERS)
-
-FOR_EACH(CREATE_REGISTER_GET, DOUBLE_REGISTERS)
-FOR_EACH(CREATE_REGISTER_SET_HALFWORD, DOUBLE_REGISTERS)
+// FOR_EACH(CREATE_BYTE_REGISTER_STRUCT, SINGLE_REGISTERS)
+FOR_EACH(CREATE_HALFWORD_REGISTER_STRUCT, DOUBLE_REGISTERS)
 
 // Immediate Accessors
 template<> template<>

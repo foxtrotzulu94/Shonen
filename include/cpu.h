@@ -1,3 +1,4 @@
+#include <array>
 #include <string>
 #include <string_view>
 
@@ -74,7 +75,7 @@ public: // TODO: temporary, remove to revert to private.
 
         // TODO: Save state! (and load state!)
 
-    } Registers;
+    } Registers = {0};
 
     void Set(Flag f){ Registers.F |= (byte)f; }
     void Reset(Flag f){ Registers.F &= ~(byte)f; }
@@ -130,11 +131,13 @@ public:
 
             // Register addressing mode
             // This represents operands that are a direct access to a CPU register
+            #define SINGLE_REGISTERS A, B, C, D, E, H, L
+            #define DOUBLE_REGISTERS AF, BC, DE, HL, SP
             enum class Register : byte{
                 // Single 8-bit register
-                A, B, C, D, E, H, L,
+                SINGLE_REGISTERS,
                 // Wide 16-bit register
-                AF, BC, DE, HL, SP
+                DOUBLE_REGISTERS
             };
 
             // Used to represent operands that are CPU status flags
@@ -649,3 +652,28 @@ public:
 #undef UNBOX_OPERAND
 #undef UNBOX_OPERAND_WITH_ADDRESS
 #undef CREATE_INST_CONTEXT
+
+
+using Operand = CPU::Instruction::Operand;
+using Register = Operand::Register;
+
+#define CREATE_STRUCT_HELPER(TYPE, VALUE, GET, SET) \
+template<>\
+struct Operand::Accessor <TYPE, TYPE::VALUE>{\
+    GET(VALUE)\
+    SET(VALUE)\
+};
+
+// Direct registers Accesor macros
+#define REGISTER_GET(REG_NAME) \
+short Get(const CPU& cpu) { return cpu.Registers.REG_NAME; }\
+short Get(const CPU& cpu, const halfword) { return cpu.Registers.REG_NAME; }
+
+#define REGISTER_SET_BYTE(REG_NAME) void  Set(CPU& cpu, const halfword, const halfword val) { cpu.Registers.REG_NAME =  (val & 0xFF); }
+#define REGISTER_SET_HALFWORD(REG_NAME) void  Set(CPU& cpu, const halfword, const halfword val) { cpu.Registers.REG_NAME =  val; }
+#define REGISTER_SET(REG_NAME, TYPE) REGISTER_SET_##TYPE
+
+#define CREATE_REGISTER_STRUCT(REG_NAME, TYPE) CREATE_STRUCT_HELPER(Register, REG_NAME, REGISTER_GET, REGISTER_SET_##TYPE)
+#define CREATE_BYTE_REGISTER_STRUCT(REG_NAME) CREATE_REGISTER_STRUCT(REG_NAME, BYTE)
+
+CREATE_BYTE_REGISTER_STRUCT(A)
