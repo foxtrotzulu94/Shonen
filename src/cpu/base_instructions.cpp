@@ -12,7 +12,8 @@ using Register = CPU::Instruction::Operand::Register;
 {
     0,
     
-    // 0x9 -> ADD HL,BC | size:1 cycles:8 flags: [-,0,H,C]
+    // 0x9 -> ADD HL,BC 
+    //  size:1 cycles:8 flags: [-,0,H,C]
     Instr::TemplateBinaryOperation<
         halfword, 1, 8,
         CPU::Instruction::Add,

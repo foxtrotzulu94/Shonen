@@ -2,6 +2,11 @@
     "notes":{
     },
     "translation":{
+        "CPU.c": {
+            "note": "evaluate as reference",
+            "$ref": "#/operands/flags/3",
+            "direct": "Operand::StatusFlags::C"
+        },
         "size" : ["byte", "halfword"],
         "TResult": "size"
     },
@@ -35,6 +40,11 @@
         "Return":{
             "args": ["TCallCycles", "TSkipCycles", "TCond", "IsInterrupt"]
         }
+    },
+    "operands":{
+        "flags": [ "NZ", "Z", "NC", "C" ],
+        "immediate": ["d8", "d16", "a8", "a16", "r8"],
+        "registers": ["A", "F", "B", "C", "D", "E", "H", "L", "AF", "BC", "DE", "HL", "SP", "PC"]
     },
     "operations":{
         "INVALID": "InvalidInstruction",
