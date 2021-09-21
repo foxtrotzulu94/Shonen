@@ -202,15 +202,14 @@
         },
         "RLC": {
             "type": "template",
-            "template": "TemplateBinaryOperation",
+            "template": "TemplateUnaryOperation",
             "TExecute": "RotateLeftWithCarry"
         },
         "RLCA": {
             "type": "template",
-            "template": "TemplateBinaryOperation",
+            "template": "TemplateUnaryOperation",
             "TExecute": "RotateLeftWithCarry",
             "UsesAccumulator": true,
-            "TSrc": "CPU.c",
             "notes": "Performs RLC A much quicker, and modifies the flags differently"
         },
         "SLA": {
@@ -235,7 +234,7 @@
         },
         "RRC": {
             "type": "template",
-            "template": "TemplateBinaryOperation",
+            "template": "TemplateUnaryOperation",
             "TExecute": "RotateRightWithCarry"
         },
         "RRCA": {

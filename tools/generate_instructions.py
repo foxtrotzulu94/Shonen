@@ -80,9 +80,9 @@ def dispatch_template_arg(params, template_obj, arg, instr: Instruction):
 
     def get_operand(symbol, is_read_only = False):
         # figure out what this operand type maps to as a string
-        if symbol.endswith('H'):
+        if symbol.endswith('H') and len(symbol) > 2:
             # constants, pretty easy
-            return f"Op::ConstAccessor<{symbol[:2]}>"
+            return f"Op::ConstAccessor<0x{symbol[:2]}>"
         if '(HL-' in symbol or '(HL+' in symbol:
             # special case: (HL-) and (HL+)
             return f"Op::HLIndirectPostOpAccessor<{str(1 if '+' in symbol else -1).lower()}>"
@@ -231,6 +231,8 @@ def main():
     # generate code
     generate_code(params, '../src/cpu/base_instructions.cpp', 'BaseTable',
         [x for x in instructions if x.prefix is None])
+    generate_code(params, '../src/cpu/cb_prefix_instructions.cpp', 'CbPrefixTable',
+        [x for x in instructions if x.prefix == 0xcb])
 #end
 
 if __name__ == "__main__":
