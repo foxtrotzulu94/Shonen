@@ -2,8 +2,20 @@ import os, json, datetime
 from utils import Instruction
 
 EXEC_TIME = datetime.datetime.now()
-
+is_true_param = lambda dic, key: key in dic and dic[key]
 INDENT = ' '*4
+
+def load_params():
+    data = None
+    with open('generator.json','r') as param_file:
+        data = json.load(param_file)
+
+    # TODO: Make data into an actual file?
+    for key in data['operands'].keys():
+        # transform the entry into a set for faster lookup
+        data['operands'][key] = set(data['operands'][key])
+    return data
+# end loads
 
 def load_known_instructions():
     with open('gameboy_instructions.json','r') as instr_file:
@@ -34,31 +46,149 @@ def write_line_with_indent(file_handle, data, indent_level=1):
     file_handle.write(f"{INDENT*indent_level}{data}\n")
 #end
 
-def determine_operation(params, instr):
-    retVal = params['operations'][instr.operation]
-    return retVal
+def dispatch_template_arg(params, template_obj, arg, instr: Instruction):
+    # do a quick is_true_param for direct overrides
+    if arg in template_obj:
+        override = template_obj[arg]
+        # is_true_param if translation is needed
+        # i.e. from CPU.c to "StatusFlagAccessor<Flag::C, true>"
+        if override in params['translation']:
+            return params['translation'][override]['direct']
 
-def resolve_operands(instr):
-    pass
+        if arg == "TExecute":
+            return f"CPU::Instruction::{override}"
 
-def write_simple_instruction(file_handle, params, instr):
-    new_line = lambda: write_line_with_indent(file_handle, "")
-    declare = lambda x: write_line_with_indent(file_handle, x)
-    write = lambda x: write_line_with_indent(file_handle, x, 2)
-    #TODO
-    pass
+        if type(override) is bool:
+            return str(override).lower()
 
-def generate_template_instruction(file_handle, params, instr):
-    new_line = lambda: write_line_with_indent(file_handle, "")
-    declare = lambda x: write_line_with_indent(file_handle, x)
-    write = lambda x: write_line_with_indent(file_handle, x, 2)
-    #TODO
-    pass
+        # otherwise, return the direct version
+        return override
+    #end if override
+
+    def decode_flag(char):
+        if instr.flags is None:
+            return "StatusBit::Ignore"
+
+        result = instr.flags[char]
+        if result == '0':
+            return "StatusBit::Reset"
+        elif result == '1':
+            return "StatusBit::Set"
+        else:
+            return "StatusBit::Calculate"
+    #end
+
+    def get_operand(symbol, is_read_only = False):
+        # figure out what this operand type maps to as a string
+        if symbol.endswith('H'):
+            # constants, pretty easy
+            return f"Op::ConstAccessor<{symbol[:2]}>"
+        if '(HL-' in symbol or '(HL+' in symbol:
+            # special case: (HL-) and (HL+)
+            return f"Op::HLIndirectPostOpAccessor<{str(1 if '+' in symbol else -1).lower()}>"
+        if symbol in params['operands']['flags']:
+            # special accessor for status flags
+            # NOTE: Carry flag is handled by a direct replacement through translation
+            return f"Op::StatusFlagAccessor<Flag::{symbol[-1]}, {str(not symbol.startswith('N')).lower()}>"
+
+        operand_type = ""
+        accessor_type = "Accessor"
+        if symbol.startswith('d') or symbol.startswith('r'):
+            # immediate operands
+            operand_type = "Immediate"
+            accessor_type = "ReadOnlyAccessor"
+        elif symbol in params['operands']['registers']:
+            # Registers
+            operand_type = "Register"
+        elif symbol.startswith('(') and symbol.endswith(')'):
+            operand_type = "Indirect"
+            symbol = symbol.replace('(','').replace(')','')
+
+        # enforce read-only access
+        if is_read_only:
+            accessor_type = "ReadOnlyAccessor"
+
+        return f"Op::{accessor_type}<{operand_type}, {operand_type}::{symbol}>"
+    #end get operand
+
+    def get_operand_idx(idx):
+        # is there a secret operand?
+        if is_true_param(template_obj, 'UsesAccumulator'):
+            if idx == 0:
+                return get_operand('A', is_true_param(template_obj, "ReadOnlyAccumulator"))
+            
+            # otherwise set idx to idx-1
+            idx = idx-1
+        #end if
+
+        return get_operand(instr.operands[idx])
+    #end
+
+    def get_tcond():
+        if instr.operation.startswith("RET") and len(instr.operands) == 0:
+            # Catch for RET and RETI
+            return "BoolAccesor<true>"
+        
+        return get_operand_idx(0)
+
+    # table of gigantic indirections of all template args
+    # here we actually need to run code lazily since the way we interpret 
+    # the combination of params, template_obj and instr changes drastically depending on the arg we're processing
+    # for example: TCycles, TCallCycles and TSkipCycles all look at instr.cycles, BUT
+    # in most cases instr.cycles is an int. TCallCycles/TSkipCycles will want to find a LIST instead
+    table = {
+        "TResult": lambda: params['translation']['TResult'][instr.width-1],
+        "TSize":  lambda: str(instr.bytes),
+        "TCycles": lambda: str(instr.cycles),
+        "TDst": lambda: get_operand_idx(0),
+        # "TExecute": None,
+        "TSrc": lambda: get_operand_idx(1),
+        "TSrc1": lambda: get_operand_idx(1),
+        #"TSrc2": None,
+        "Z": lambda: decode_flag('z'),
+        "N": lambda: decode_flag('n'),
+        "H": lambda: decode_flag('h'),
+        "C": lambda: decode_flag('c'),
+        "TOperand": lambda: get_operand_idx(0),
+        "TCallCycles": lambda: str(max(instr.cycles) if type(instr.cycles) is list else instr.cycles),
+        "TSkipCycles": lambda: str(min(instr.cycles) if type(instr.cycles) is list else instr.cycles),
+        "TCond": lambda: get_tcond(),
+        "TLocation": lambda: get_operand_idx(0),
+        #"IsFunctionCall": None,
+        #"IsRelative": None,
+        #"IsInterrupt": None,
+    }
+
+    # is_true_param: this might be an optional arg...
+    if not arg in table:
+        return None
+
+    # indirect with the arg name and return
+    result_str = table[arg]()
+    return result_str
+# dispatch
+
+def generate_template_instruction(file_handle, params, instr, template_obj):
+    write = lambda x: write_line_with_indent(file_handle, x)
+    
+    # is_true_param the template name
+    template_name = template_obj['template']
+    template_args = params['templates'][template_name]['args']
+
+    # Dispatch each arg, in order
+    right_adjust = max([len(x) for x in template_args])
+    for arg in template_args:
+        result_str = dispatch_template_arg(params, template_obj, arg, instr)
+        if result_str is None:
+            continue
+
+        write(f"/*{arg.rjust(right_adjust)}*/  {result_str}")
+    # end for
+#end template
 
 def generate_known_instruction(file_handle, params, instr):
     new_line = lambda: write_line_with_indent(file_handle, "")
     declare = lambda x: write_line_with_indent(file_handle, x)
-    write = lambda x: write_line_with_indent(file_handle, x, 2)
 
     new_line()
     comment = instr.to_comment_string().split('|')
@@ -67,46 +197,39 @@ def generate_known_instruction(file_handle, params, instr):
 
     target = params['operations'][instr.operation]
     if type(target) is str:
-        # this was a string
-        write_simple_instruction(file_handle, params, instr)
-
-        declare("Instr::{}<".format(determine_operation(params, instr)))
-        write("halfword, 1, 8,")
-        write("CPU::Instruction::Add,")
-        write("Op::Accessor<Register, Register::HL>,")
-        write("Op::Accessor<Register, Register::BC>,")
-        write("StatusBit::Ignore, StatusBit::Reset, StatusBit::Calculate, StatusBit::Calculate>")
-        pass
+        # Simple string here :)
+        declare(f"CPU::Instruction::{target},")
+        
     elif 'type' in target and target['type'] == 'template':
         # this target is template
-        pass
+        template_type = target['template']
+        declare(f"Instr::{template_type}<")
+        generate_template_instruction(file_handle, params, instr, target)
+        declare(">")
 #end
 
-def generate_code(filename, table_name, instrs):
+def generate_code(params, filename, table_name, instrs):
     if os.path.exists(filename):
         os.remove(filename)
-
-    # TEST CODE
-    params = {'operations': {'ADD': 'TemplateBinaryOperation'}}
 
     with open(filename, 'w') as cpp_file:
         write_file_header(cpp_file)
         write_table_declaration_start(cpp_file, table_name)
 
-        # TODO: Generate actual code here
-        write_line_with_indent(cpp_file, "0,")
-        generate_known_instruction(cpp_file, params, instrs[9])
+        for an_instr in instrs:
+            generate_known_instruction(cpp_file, params, an_instr)
 
         write_table_declaration_end(cpp_file)
     #end open file
 #end generate code
 
 def main():
-    # load all instructions
+    # load the files
+    params = load_params()
     instructions = load_known_instructions()
 
     # generate code
-    generate_code('../src/cpu/base_instructions.cpp', 'BaseTable',
+    generate_code(params, '../src/cpu/base_instructions.cpp', 'BaseTable',
         [x for x in instructions if x.prefix is None])
 #end
 

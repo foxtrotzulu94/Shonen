@@ -5,10 +5,13 @@
         "CPU.c": {
             "note": "evaluate as reference",
             "$ref": "#/operands/flags/3",
-            "direct": "Operand::StatusFlags::C"
+            "direct": "Op::StatusFlagAccessor<Flag::C, true>"
         },
         "size" : ["byte", "halfword"],
-        "TResult": "size"
+        "TResult": ["byte", "halfword"],
+        "ConstOperatorTrue":{
+            "direct": "Op::BoolAccesor<true>"
+        }
     },
     "templates":
     {
@@ -73,7 +76,8 @@
             "type": "template",
             "template": "JumpAndGo",
             "IsFunctionCall": false,
-            "IsRelative": true
+            "IsRelative": true,
+            "TCond": "ConstOperatorTrue"
         },
         "RET": {
             "type": "template",
@@ -109,23 +113,27 @@
         "AND": {
             "type": "template",
             "template": "TemplateBinaryOperation",
-            "TExecute": "And"
+            "TExecute": "And",
+            "UsesAccumulator": true
         },
         "OR": {
             "type": "template",
             "template": "TemplateBinaryOperation",
-            "TExecute": "Or"
+            "TExecute": "Or",
+            "UsesAccumulator": true
         },
         "XOR":{
             "type": "template",
             "template": "TemplateBinaryOperation",
-            "TExecute": "Xor"
+            "TExecute": "Xor",
+            "UsesAccumulator": true
         },
 
         "ADC": {
             "type": "template",
-            "template": "TemplateBinaryOperation",
-            "TExecute": "AddWithCarry"
+            "template": "TemplateTernaryOperation",
+            "TExecute": "AddWithCarry",
+            "TSrc2": "CPU.c"
         },
         "ADD":{
             "type": "template",
@@ -135,7 +143,9 @@
         "CP": {
             "type": "template",
             "template": "TemplateBinaryOperation",
-            "TExecute": "Compare"
+            "TExecute": "Subtract",
+            "UsesAccumulator": true,
+            "ReadOnlyAccumulator": true
         },
         "SBC": {
             "type": "template",
@@ -146,16 +156,17 @@
         "SUB": {
             "type": "template",
             "template": "TemplateBinaryOperation",
-            "TExecute": "Subtract"
+            "TExecute": "Subtract",
+            "UsesAccumulator": true
         },
         "DEC": {
             "type": "template",
-            "template": "TemplateBinaryOperation",
+            "template": "TemplateUnaryOperation",
             "TExecute": "Decrement"
         },
         "INC": {
             "type": "template",
-            "template": "TemplateBinaryOperation",
+            "template": "TemplateUnaryOperation",
             "TExecute": "Increment"
         },
 
@@ -185,7 +196,7 @@
             "type": "template",
             "template": "TemplateBinaryOperation",
             "TExecute": "RotateLeft",
-            "TDst": "A",
+            "UsesAccumulator": true,
             "TSrc": "CPU.c",
             "notes": "Performs an RL A, but is much faster and S, Z, and P/V flags are preserved."
         },
@@ -198,7 +209,7 @@
             "type": "template",
             "template": "TemplateBinaryOperation",
             "TExecute": "RotateLeftWithCarry",
-            "TDst": "A",
+            "UsesAccumulator": true,
             "TSrc": "CPU.c",
             "notes": "Performs RLC A much quicker, and modifies the flags differently"
         },
@@ -218,7 +229,7 @@
             "type": "template",
             "template": "TemplateBinaryOperation",
             "TExecute": "RotateRight",
-            "TDst": "A",
+            "UsesAccumulator": true,
             "TSrc": "CPU.c",
             "notes": "RRA mnemonic has no operands, but can be implemented this way"
         },
@@ -231,7 +242,7 @@
             "type": "template",
             "template": "TemplateUnaryOperation",
             "TExecute": "RotateRightWithCarry",
-            "TDst": "A",
+            "UsesAccumulator": true,
             "TSrc": "CPU.c",
             "notes": "Performs a RRC A faster and modifies the flags differently."
         },
@@ -245,7 +256,6 @@
             "template": "TemplateUnaryOperation",
             "TExecute": "ShiftRight"
         },
-
         "SWAP": {
             "type": "template",
             "template": "TemplateUnaryOperation",
